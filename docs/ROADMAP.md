@@ -17,13 +17,16 @@ Status: Done means committed to this repository; Planned means not implemented o
 ## Simulation and orchestration
 - [x] Bounded asynchronous task execution engine with role-based handlers.
 - [x] Inference-backed handler contract for agent work.
+- [x] Publish immutable task lifecycle snapshots to event subscribers.
+- [x] Handle cancellation while queued for an execution slot.
 - [ ] Implement a real offline inference provider (llama.cpp/GGUF).
 - [x] Register visible agents as Core profiles and display real task assignments.
-- [ ] Bind every execution outcome and approval state to the visual agents.
+- [x] Bind assigned, running, waiting and approval states to visible agent movement and labels.
+- [x] Add task board, selected-agent inspector and live Core activity feed.
+- [x] Add task cancellation for assigned, running, waiting and approval-blocked work.
 - [x] Add basic assignment-driven movement toward role workstations.
 - [ ] Add pathfinding, collision avoidance and building occupancy.
-- [ ] Add task board, agent inspector, event feed and system monitor.
-- [ ] Add pause, resume, cancellation and recovery.
+- [ ] Add pause, resume, emergency stop and recovery.
 - [ ] Add persisted task/event history.
 
 ## AI and model management
@@ -46,4 +49,5 @@ Status: Done means committed to this repository; Planned means not implemented o
 - [ ] End-to-end acceptance tests and release checklist.
 
 ## Release gate
+
 ULTRON is not a functional release until real offline inference, persisted tasks, real tool execution, truthful world state, permission checks and clean Windows installation have been tested on a Windows machine.
