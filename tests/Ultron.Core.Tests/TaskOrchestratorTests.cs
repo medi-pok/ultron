@@ -19,6 +19,30 @@ public sealed class TaskOrchestratorTests
     }
 
     [Fact]
+    public void TaskChangedPublishesImmutableLifecycleSnapshots()
+    {
+        var orchestrator = new TaskOrchestrator();
+        var changes = new List<WorkItem>();
+        orchestrator.TaskChanged += changes.Add;
+        var agent = new AgentProfile(
+            "researcher", "Researcher", AgentRole.Researcher,
+            ["research"], new HashSet<string>());
+        orchestrator.RegisterAgent(agent);
+
+        var task = orchestrator.Submit("Prepare report", "Summarize local research.");
+        orchestrator.Assign(task.Id, agent.Id);
+        orchestrator.Transition(task.Id, WorkItemStatus.Running);
+
+        Assert.Collection(
+            changes,
+            created => Assert.Equal(WorkItemStatus.Queued, created.Status),
+            assigned => Assert.Equal(WorkItemStatus.Assigned, assigned.Status),
+            running => Assert.Equal(WorkItemStatus.Running, running.Status));
+        Assert.Equal(task.Id, changes[0].Id);
+        Assert.Equal(agent.Id, changes[2].AssignedAgentId);
+    }
+
+    [Fact]
     public void AssignRequiresRegisteredAgent()
     {
         var orchestrator = new TaskOrchestrator();
