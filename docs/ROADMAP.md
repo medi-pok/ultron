@@ -10,15 +10,19 @@ Status: Done means committed to this repository; Planned means not implemented o
 - [x] Balanced-autonomy configuration defaults.
 - [x] In-memory task coordinator and inference-provider interface.
 - [x] Initial 2D world rendering prototype.
-- [x] Initial task-state unit tests and Windows CI workflow.
+- [x] Initial task-state unit tests and cross-platform CI workflow.
 - [ ] Run and record a successful Windows build and test.
 - [ ] Validate Godot editor import and launch on Windows.
 
 ## Simulation and orchestration
+- [x] Bounded asynchronous task execution engine with role-based handlers.
+- [x] Inference-backed handler contract for agent work.
+- [ ] Implement a real offline inference provider (llama.cpp/GGUF).
 - [ ] Bind visible agents to real Core agent and task state.
 - [ ] Implement deterministic navigation and building occupancy.
 - [ ] Add task board, agent inspector, event feed and system monitor.
 - [ ] Add pause, resume, cancellation and recovery.
+- [ ] Add persisted task/event history.
 
 ## AI and model management
 - [ ] Implement llama.cpp adapter and real GGUF inference.
