@@ -60,7 +60,7 @@ Unrestricted shell execution is disabled. Tool adapters must validate paths, enf
 - Needs approval means a concrete approval request is pending.
 - Idle means no active task is assigned.
 - Success is recorded only after an executor returns a non-empty result; independent verification is a separate Inspector workflow.
-- The current visual prototype is not yet connected to these states.
+- The current desktop scene registers six real Core agent profiles and an in-memory TaskOrchestrator. Creating a research task assigns it to the Researcher and drives that agent's movement to the Research Lab. Execution remains visibly unimplemented until a real handler is registered.
 
 ## Persistence
 
@@ -76,7 +76,7 @@ Implemented in this foundation:
 - Inference-backed handler using the provider-neutral inference contract.
 - Unit tests for task execution outcomes and failure handling.
 - Balanced-autonomy configuration defaults.
-- Initial Godot world scene with six visual placeholders.
+- Godot world scene with six Core-backed agent profiles, task creation, live assignment display and assignment-driven movement.
 
 Not implemented yet:
 - Real llama.cpp inference or GGUF loading.
