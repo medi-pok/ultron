@@ -2,7 +2,7 @@
 
 ## Product goal
 
-ULTRON is a standalone Windows desktop application that visualizes and coordinates specialized AI agents. The 2D world is a truthful operational view: agent positions and animations must be derived from actual task, inference, waiting and approval states.
+ULTRON is a standalone Windows desktop application that visualizes and coordinates specialized AI agents. The 2D world is a truthful operational view: agent positions and animations are derived from actual task, inference, waiting and approval states.
 
 ## Architectural boundaries
 
@@ -49,6 +49,7 @@ Unrestricted shell execution is disabled. Tool adapters must validate paths, enf
 - Active execution slots are bounded by AutonomyPolicy.MaxActiveTasks.
 - Handlers return one explicit outcome: succeeded, waiting, needs approval or failed.
 - Success requires a non-empty result summary; exceptions and cancellation are recorded as task state changes.
+- Cancellation while waiting for an execution slot now transitions an assigned task to Cancelled instead of leaving it stuck.
 - The inference-backed handler uses the provider-neutral IInferenceProvider contract. A real offline provider (llama.cpp/GGUF) is still a separate implementation.
 - The current engine does not expose shell, network, or arbitrary file capabilities. Those require separately reviewed, permission-enforcing adapters.
 
@@ -60,7 +61,10 @@ Unrestricted shell execution is disabled. Tool adapters must validate paths, enf
 - Needs approval means a concrete approval request is pending.
 - Idle means no active task is assigned.
 - Success is recorded only after an executor returns a non-empty result; independent verification is a separate Inspector workflow.
-- The current desktop scene registers six real Core agent profiles and an in-memory TaskOrchestrator. Creating a research task assigns it to the Researcher and drives that agent's movement to the Research Lab. Execution remains visibly unimplemented until a real handler is registered.
+- TaskOrchestrator publishes immutable task snapshots after creation, assignment and lifecycle transitions. Subscribers are notified outside the coordinator lock.
+- The Godot control room consumes these events for its activity feed and reads Core task snapshots for agent movement, state labels, task board and agent inspector.
+- The Researcher currently has an explicit inference-unavailable handler. It exercises the real bounded execution path and records Waiting because no local inference provider is configured; it does not fabricate research or completion.
+- The desktop control room includes operator cancellation for assigned, running, waiting and approval-blocked tasks. Pause/resume and emergency stop remain planned.
 
 ## Persistence
 
@@ -72,20 +76,27 @@ Implemented in this foundation:
 - Core agent and task domain types.
 - Explicit task lifecycle transition rules.
 - In-memory task/agent coordinator with lookup and result recording.
+- Task lifecycle event notifications with immutable snapshots.
 - Bounded asynchronous task execution engine with role-based handlers.
+- Cancellation handling before an execution slot is acquired.
 - Inference-backed handler using the provider-neutral inference contract.
-- Unit tests for task execution outcomes and failure handling.
+- Unit tests for task execution outcomes, cancellation and lifecycle event notifications.
 - Balanced-autonomy configuration defaults.
-- Godot world scene with six Core-backed agent profiles, task creation, live assignment display and assignment-driven movement.
+- Godot world scene with six Core-backed agent profiles.
+- Task creation connected to the real execution engine; unavailable inference is reported as Waiting.
+- State-driven agent movement and status labels.
+- Task board, selected-agent inspector, live activity feed and task cancellation control.
 
 Not implemented yet:
 - Real llama.cpp inference or GGUF loading.
 - SQLite persistence and migrations.
 - Model catalog discovery and downloads.
-- Real navigation tied to task state.
+- Pathfinding, collision avoidance and building occupancy.
 - Model-backed planning and delegation.
 - Permission-enforcing tool adapters and approval UI.
+- Pause/resume and emergency stop.
 - Installer, first-run wizard, telemetry and release packaging.
+- Windows graphical validation on a real Windows desktop.
 
 ## Build prerequisites
 
@@ -94,4 +105,4 @@ Not implemented yet:
 - Godot 4.8 .NET (Mono) editor/runtime for the desktop project.
 - Visual Studio 2022 or newer with .NET desktop development workload (optional; Rider or CLI also possible).
 
-Open the desktop project with the .NET edition of Godot. Core tests can be run with: dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
+Open the desktop project with the .NET edition of Godot. Core tests can be run with: `dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj`
