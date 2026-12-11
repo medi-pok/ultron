@@ -1,0 +1,28 @@
+version: 2.1
+
+jobs:
+  core-tests:
+    docker:
+      - image: mcr.microsoft.com/dotnet/sdk:10.0
+    working_directory: ~/ultron
+    steps:
+      - checkout
+      - run:
+          name: Verify .NET SDK
+          command: dotnet --info
+      - run:
+          name: Restore Core test dependencies
+          command: dotnet restore tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
+      - run:
+          name: Build and run Core tests
+          command: dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj --configuration Release --no-restore --logger "trx;LogFileName=ultron-core-tests.trx"
+      - store_test_results:
+          path: tests/Ultron.Core.Tests/TestResults
+      - store_artifacts:
+          path: tests/Ultron.Core.Tests/TestResults
+          destination: test-results
+
+workflows:
+  core-validation:
+    jobs:
+      - core-tests
