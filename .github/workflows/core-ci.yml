@@ -11,7 +11,8 @@ permissions:
 
 jobs:
   core-tests:
-    runs-on: windows-latest
+    # Core is platform-independent; use Linux CI to avoid unnecessary Windows runner allocation.
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
