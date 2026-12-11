@@ -5,6 +5,7 @@ using Ultron.Core.Execution;
 using Ultron.Core.Policies;
 using Ultron.Core.Services;
 using Ultron.Core.Tasks;
+using Ultron.Inference.LlamaCpp;
 
 namespace Ultron.Desktop;
 
@@ -26,7 +27,7 @@ public partial class Main : Node2D
     /// Explicitly keeps research work waiting until a real local inference provider
     /// is configured. It never fabricates a result or claims that research occurred.
     /// </summary>
-    private sealed class InferenceUnavailableHandler : IAgentTaskHandler
+    private sealed class InferenceUnavailableHandler(string reason) : IAgentTaskHandler
     {
         public AgentRole Role => AgentRole.Researcher;
 
@@ -37,7 +38,37 @@ public partial class Main : Node2D
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(new TaskExecutionResult(
                 TaskExecutionOutcome.Waiting,
-                Reason: "No local inference provider is configured. Add a real offline provider before this task can run."));
+                Reason: reason));
+        }
+    }
+
+    private static IAgentTaskHandler CreateResearcherHandler()
+    {
+        var endpoint = Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_URL");
+        if (string.IsNullOrWhiteSpace(endpoint))
+        {
+            return new InferenceUnavailableHandler(
+                "No local llama.cpp server is configured. Set ULTRON_LLAMACPP_URL to a loopback address.");
+        }
+
+        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var serverUri))
+        {
+            return new InferenceUnavailableHandler(
+                "ULTRON_LLAMACPP_URL is not a valid absolute URL.");
+        }
+
+        try
+        {
+            var modelId = Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_MODEL");
+            var provider = new LlamaCppServerProvider(
+                serverUri,
+                string.IsNullOrWhiteSpace(modelId) ? "local-model" : modelId);
+            return new InferenceTaskHandler(AgentRole.Researcher, provider);
+        }
+        catch (ArgumentException exception)
+        {
+            return new InferenceUnavailableHandler(
+                $"Local inference configuration rejected: {exception.Message}");
         }
     }
 
@@ -59,7 +90,7 @@ public partial class Main : Node2D
         _executionEngine = new TaskExecutionEngine(
             _orchestrator,
             new AutonomyPolicy(),
-            [new InferenceUnavailableHandler()]);
+            [CreateResearcherHandler()]);
     }
 
     public override void _Ready()
@@ -76,7 +107,9 @@ public partial class Main : Node2D
         RegisterAgent("archivist", "Archivist", AgentRole.Archivist, new Vector2(750, 370), new Vector2(510, 590));
 
         AddActivity("Control room initialized. Six Core-backed agents are online.");
-        AddActivity("Research execution is gated until a real local inference provider is configured.");
+        AddActivity(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_URL"))
+            ? "Researcher is waiting: configure a local llama.cpp server to enable offline inference."
+            : "Local llama.cpp endpoint configured. The first task will verify that the server is reachable.");
         QueueRedraw();
     }
 
