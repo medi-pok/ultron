@@ -14,11 +14,13 @@ public sealed class TaskExecutionEngine
     private readonly TaskOrchestrator _orchestrator;
     private readonly IReadOnlyDictionary<AgentRole, IAgentTaskHandler> _handlers;
     private readonly SemaphoreSlim _capacity;
+    private readonly ExecutionControl _executionControl;
 
     public TaskExecutionEngine(
         TaskOrchestrator orchestrator,
         AutonomyPolicy policy,
-        IEnumerable<IAgentTaskHandler> handlers)
+        IEnumerable<IAgentTaskHandler> handlers,
+        ExecutionControl? executionControl = null)
     {
         ArgumentNullException.ThrowIfNull(orchestrator);
         ArgumentNullException.ThrowIfNull(policy);
@@ -29,6 +31,7 @@ public sealed class TaskExecutionEngine
                 nameof(policy), "MaxActiveTasks must be at least 1.");
 
         _orchestrator = orchestrator;
+        _executionControl = executionControl ?? new ExecutionControl();
         var handlerMap = new Dictionary<AgentRole, IAgentTaskHandler>();
         foreach (var handler in handlers)
         {
@@ -59,12 +62,16 @@ public sealed class TaskExecutionEngine
             throw new InvalidOperationException(
                 $"No task handler is registered for agent role '{agent.Role}'.");
 
+        using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken, _executionControl.EmergencyStopToken);
+        var executionToken = linkedCancellation.Token;
         var capacityAcquired = false;
         try
         {
-            await _capacity.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await _executionControl.WaitUntilResumedAsync(executionToken).ConfigureAwait(false);
+            await _capacity.WaitAsync(executionToken).ConfigureAwait(false);
             capacityAcquired = true;
-            cancellationToken.ThrowIfCancellationRequested();
+            executionToken.ThrowIfCancellationRequested();
 
             var current = _orchestrator.GetTask(taskId);
             if (current.Status != WorkItemStatus.Assigned
@@ -74,12 +81,13 @@ public sealed class TaskExecutionEngine
 
             var running = _orchestrator.Transition(taskId, WorkItemStatus.Running);
             var context = new TaskExecutionContext(
-                running, agent, DateTimeOffset.UtcNow, cancellationToken);
+                running, agent, DateTimeOffset.UtcNow, executionToken);
 
             try
             {
-                var result = await handler.ExecuteAsync(context, cancellationToken)
+                var result = await handler.ExecuteAsync(context, executionToken)
                     .ConfigureAwait(false);
+                executionToken.ThrowIfCancellationRequested();
 
                 if (result is null)
                     return _orchestrator.Transition(
@@ -124,7 +132,7 @@ public sealed class TaskExecutionEngine
                         "The handler returned an unsupported outcome.")
                 };
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException) when (executionToken.IsCancellationRequested)
             {
                 return _orchestrator.Transition(taskId, WorkItemStatus.Cancelled);
             }
@@ -135,7 +143,7 @@ public sealed class TaskExecutionEngine
                     $"Execution error: {exception.Message}");
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (executionToken.IsCancellationRequested)
         {
             // Cancellation while queued for a bounded execution slot must not leave
             // the task permanently Assigned.
