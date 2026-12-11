@@ -39,8 +39,8 @@ try {
     $dotnetInstallScript = Join-Path $env:TEMP 'dotnet-install.ps1'
     Invoke-WebRequest -Uri 'https://dot.net/v1/dotnet-install.ps1' -OutFile $dotnetInstallScript
     & $dotnetInstallScript -Version '10.0.100' -InstallDir $dotnetInstallDirectory -NoPath
-    if ($LASTEXITCODE -ne 0) {
-        throw ".NET SDK installation failed with exit code $LASTEXITCODE."
+    if (-not (Test-Path -LiteralPath (Join-Path $dotnetInstallDirectory 'dotnet.exe'))) {
+        throw 'The .NET SDK installer completed without creating dotnet.exe.'
     }
     $env:DOTNET_ROOT = $dotnetInstallDirectory
     $env:PATH = "$dotnetInstallDirectory;$env:PATH"
