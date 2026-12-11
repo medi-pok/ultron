@@ -4,8 +4,8 @@ using Ultron.Core.Tasks;
 namespace Ultron.Core.Services;
 
 /// <summary>
-/// In-memory orchestration foundation. Persistence and model-backed planning
-/// are separate adapters and are not claimed as implemented yet.
+/// In-memory coordinator for agents and task lifecycle state.
+/// Persistence and model-backed planning are separate adapters.
 /// </summary>
 public sealed class TaskOrchestrator
 {
@@ -36,6 +36,23 @@ public sealed class TaskOrchestrator
         }
     }
 
+    public AgentProfile GetAgent(string agentId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+        lock (_sync)
+            return _agents.TryGetValue(agentId, out var agent)
+                ? agent
+                : throw new KeyNotFoundException($"Agent '{agentId}' was not found.");
+    }
+
+    public WorkItem GetTask(Guid taskId)
+    {
+        lock (_sync)
+            return _tasks.TryGetValue(taskId, out var task)
+                ? task
+                : throw new KeyNotFoundException($"Task '{taskId}' was not found.");
+    }
+
     public WorkItem Submit(string title, string description, string createdBy = "user")
     {
         if (string.IsNullOrWhiteSpace(title))
@@ -64,7 +81,11 @@ public sealed class TaskOrchestrator
         }
     }
 
-    public WorkItem Transition(Guid taskId, WorkItemStatus next, string? reason = null)
+    public WorkItem Transition(
+        Guid taskId,
+        WorkItemStatus next,
+        string? reason = null,
+        string? resultSummary = null)
     {
         lock (_sync)
         {
@@ -73,7 +94,11 @@ public sealed class TaskOrchestrator
 
             var updated = TaskStateMachine.Transition(current, next) with
             {
-                BlockReason = next == WorkItemStatus.Waiting ? reason : null
+                BlockReason = next is WorkItemStatus.Waiting or WorkItemStatus.NeedsApproval
+                    or WorkItemStatus.Failed ? reason : null,
+                ResultSummary = next == WorkItemStatus.Succeeded
+                    ? resultSummary
+                    : current.ResultSummary
             };
             _tasks[taskId] = updated;
             return updated;
