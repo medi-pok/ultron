@@ -1,14 +1,16 @@
+using System.Collections.Concurrent;
 using Godot;
 using Ultron.Core.Agents;
+using Ultron.Core.Execution;
+using Ultron.Core.Policies;
 using Ultron.Core.Services;
 using Ultron.Core.Tasks;
 
 namespace Ultron.Desktop;
 
 /// <summary>
-/// A live visualization of Core agent/task state. This scene intentionally does not
-/// fabricate inference or task completion: assigned agents move to their work areas,
-/// while execution remains unavailable until real role handlers are registered.
+/// Live visualization of Core agent/task state. Agent movement, labels and the
+/// activity feed are driven by TaskOrchestrator lifecycle events.
 /// </summary>
 public partial class Main : Node2D
 {
@@ -20,17 +22,51 @@ public partial class Main : Node2D
         public Vector2 Workstation { get; } = workstation;
     }
 
+    /// <summary>
+    /// Explicitly keeps research work waiting until a real local inference provider
+    /// is configured. It never fabricates a result or claims that research occurred.
+    /// </summary>
+    private sealed class InferenceUnavailableHandler : IAgentTaskHandler
+    {
+        public AgentRole Role => AgentRole.Researcher;
+
+        public Task<TaskExecutionResult> ExecuteAsync(
+            TaskExecutionContext context,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(new TaskExecutionResult(
+                TaskExecutionOutcome.Waiting,
+                Reason: "No local inference provider is configured. Add a real offline provider before this task can run."));
+        }
+    }
+
     private readonly TaskOrchestrator _orchestrator = new();
+    private readonly TaskExecutionEngine _executionEngine;
     private readonly List<AgentVisual> _visuals = [];
+    private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _taskCancellations = new();
+    private readonly ConcurrentQueue<string> _pendingActivity = new();
+    private readonly Queue<string> _activityFeed = new();
     private readonly Rect2 _createTaskButton = new(48, 112, 220, 44);
+    private readonly Rect2 _cancelTaskButton = new(284, 112, 180, 44);
     private readonly Vector2 _worldSize = new(1440, 900);
-    private int _taskNumber;
+    private string _selectedAgentId = "researcher";
     private string _notice = "SYSTEM READY  /  No tasks submitted";
+    private int _taskNumber;
+
+    public Main()
+    {
+        _executionEngine = new TaskExecutionEngine(
+            _orchestrator,
+            new AutonomyPolicy(),
+            [new InferenceUnavailableHandler()]);
+    }
 
     public override void _Ready()
     {
         GetWindow().Title = "ULTRON — Agent Operations";
         GetWindow().Size = new Vector2I(1440, 900);
+        _orchestrator.TaskChanged += OnTaskChanged;
 
         RegisterAgent("director", "Director", AgentRole.Director, new Vector2(190, 420), new Vector2(190, 270));
         RegisterAgent("researcher", "Researcher", AgentRole.Researcher, new Vector2(470, 420), new Vector2(190, 270));
@@ -39,32 +75,59 @@ public partial class Main : Node2D
         RegisterAgent("inspector", "Inspector", AgentRole.Inspector, new Vector2(470, 700), new Vector2(1150, 270));
         RegisterAgent("archivist", "Archivist", AgentRole.Archivist, new Vector2(750, 700), new Vector2(510, 590));
 
+        AddActivity("Control room initialized. Six Core-backed agents are online.");
+        AddActivity("Research execution is gated until a real local inference provider is configured.");
         QueueRedraw();
     }
 
     public override void _Process(double delta)
     {
+        DrainActivity();
+
         foreach (var visual in _visuals)
         {
-            var assigned = _orchestrator.Tasks.FirstOrDefault(task =>
-                task.AssignedAgentId == visual.Profile.Id
-                && task.Status is WorkItemStatus.Assigned or WorkItemStatus.Running);
-
-            var destination = assigned is null ? visual.Home : visual.Workstation;
-            visual.Position = visual.Position.MoveToward(destination, (float)(150 * delta));
+            var task = FindActiveTask(visual.Profile.Id);
+            var destination = task is null ? visual.Home : visual.Workstation;
+            var speed = task?.Status == WorkItemStatus.Running ? 190f : 145f;
+            visual.Position = visual.Position.MoveToward(destination, (float)(speed * delta));
         }
+
+        var latest = _orchestrator.Tasks.OrderByDescending(task => task.CreatedAt).FirstOrDefault();
+        if (latest is not null)
+            _notice = $"LATEST TASK  /  {latest.Status.ToString().ToUpperInvariant()}  /  {latest.Title}";
 
         QueueRedraw();
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (@event is InputEventMouseButton
-            { ButtonIndex: MouseButton.Left, Pressed: true } click
-            && _createTaskButton.HasPoint(click.Position))
+        if (@event is not InputEventMouseButton
+            { ButtonIndex: MouseButton.Left, Pressed: true } click)
+            return;
+
+        if (_createTaskButton.HasPoint(click.Position))
         {
             CreateResearchTask();
             GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (_cancelTaskButton.HasPoint(click.Position))
+        {
+            CancelLatestTask();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        foreach (var visual in _visuals)
+        {
+            if (visual.Position.DistanceTo(click.Position) > 24)
+                continue;
+
+            _selectedAgentId = visual.Profile.Id;
+            AddActivity($"Operator selected {visual.Profile.DisplayName}.");
+            GetViewport().SetInputAsHandled();
+            return;
         }
     }
 
@@ -77,18 +140,15 @@ public partial class Main : Node2D
             "ULTRON  /  AGENT OPERATIONS", HorizontalAlignment.Left, -1, 25,
             new Color("#e2e8f0"));
         DrawString(ThemeDB.FallbackFont, new Vector2(48, 82),
-            "LIVE CORE STATE  •  LOCAL SIMULATION  •  NO FABRICATED AI ACTIVITY",
+            "LIVE CORE STATE  •  TASK EVENTS  •  BOUNDED EXECUTION",
             HorizontalAlignment.Left, -1, 12, new Color("#94a3b8"));
 
-        DrawRect(_createTaskButton, new Color("#075985"));
-        DrawRect(_createTaskButton, new Color("#38bdf8"), false, 2);
-        DrawString(ThemeDB.FallbackFont, _createTaskButton.Position + new Vector2(18, 28),
-            "＋  CREATE RESEARCH TASK", HorizontalAlignment.Left, -1, 14,
-            new Color("#f0f9ff"));
+        DrawButton(_createTaskButton, "#075985", "#38bdf8", "＋  CREATE RESEARCH TASK");
+        DrawButton(_cancelTaskButton, "#7f1d1d", "#f87171", "CANCEL LATEST TASK");
+        DrawString(ThemeDB.FallbackFont, new Vector2(490, 140),
+            _notice, HorizontalAlignment.Left, 470, 12, new Color("#7dd3fc"));
 
-        DrawString(ThemeDB.FallbackFont, new Vector2(300, 140),
-            _notice, HorizontalAlignment.Left, 900, 13, new Color("#7dd3fc"));
-
+        DrawAgentInspector();
         DrawBuilding(new Rect2(80, 190, 220, 145), "RESEARCH LAB", "#0e7490");
         DrawBuilding(new Rect2(400, 190, 220, 145), "ENGINEERING", "#2563eb");
         DrawBuilding(new Rect2(720, 190, 220, 145), "ANALYSIS", "#7c3aed");
@@ -99,9 +159,10 @@ public partial class Main : Node2D
             DrawAgent(visual);
 
         DrawTaskPanel();
+        DrawActivityPanel();
         DrawString(ThemeDB.FallbackFont, new Vector2(48, 862),
-            "STATUS: ASSIGNED = real Core task state  |  WORKING = requires a registered executor  |  IDLE = no active assignment",
-            HorizontalAlignment.Left, 1320, 11, new Color("#64748b"));
+            "WALKING = assigned  |  WORKING = handler active  |  WAITING = provider/dependency unavailable  |  APPROVAL = operator action required",
+            HorizontalAlignment.Left, 1320, 10, new Color("#64748b"));
     }
 
     private void RegisterAgent(
@@ -110,35 +171,153 @@ public partial class Main : Node2D
         var profile = new AgentProfile(
             id, name, role, [role.ToString().ToLowerInvariant()], new HashSet<string>());
         _orchestrator.RegisterAgent(profile);
-        var visual = new AgentVisual(profile, home, workstation);
-        _visuals.Add(visual);
+        _visuals.Add(new AgentVisual(profile, home, workstation));
     }
 
     private void CreateResearchTask()
     {
-        if (_orchestrator.Tasks.Any(task =>
-            task.Status is WorkItemStatus.Queued or WorkItemStatus.Assigned or WorkItemStatus.Running))
-        {
-            _notice = "TASK NOT CREATED  /  Complete or resolve the active task first";
-            return;
-        }
-
         _taskNumber++;
         var task = _orchestrator.Submit(
             $"Research task {_taskNumber}",
             "Prepare a concise inventory of the local ULTRON project structure. " +
-            "No external network, shell, or file changes are authorized by this simulation.",
+            "No external network, shell, or file changes are authorized by this task.",
             "operator");
         _orchestrator.Assign(task.Id, "researcher");
-        _notice = $"TASK {task.Id.ToString()[..8].ToUpperInvariant()} ASSIGNED  /  Researcher navigating to Research Lab";
+
+        var cancellation = new CancellationTokenSource();
+        _taskCancellations[task.Id] = cancellation;
+        AddActivity($"Execution requested for {task.Title}.");
+        _ = Task.Run(() => ExecuteTaskSafelyAsync(task.Id, cancellation.Token));
     }
+
+    private async Task ExecuteTaskSafelyAsync(Guid taskId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _executionEngine.ExecuteAsync(taskId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            _pendingActivity.Enqueue($"Execution could not start: {exception.Message}");
+        }
+        finally
+        {
+            if (_taskCancellations.TryRemove(taskId, out var cancellation))
+                cancellation.Dispose();
+        }
+    }
+
+    private void CancelLatestTask()
+    {
+        var task = _orchestrator.Tasks
+            .Where(item => IsUnresolved(item.Status))
+            .OrderByDescending(item => item.CreatedAt)
+            .FirstOrDefault();
+
+        if (task is null)
+        {
+            _notice = "NO ACTIVE TASK  /  Nothing to cancel";
+            return;
+        }
+
+        if (task.Status is WorkItemStatus.Assigned or WorkItemStatus.Running
+            && _taskCancellations.TryGetValue(task.Id, out var cancellation))
+        {
+            try
+            {
+                cancellation.Cancel();
+                _notice = $"CANCELLATION REQUESTED  /  {task.Title}";
+                AddActivity($"Cancellation requested for {task.Title}.");
+                return;
+            }
+            catch (ObjectDisposedException)
+            {
+                // The execution completed while the operator action was being handled.
+            }
+        }
+
+        try
+        {
+            _orchestrator.Transition(task.Id, WorkItemStatus.Cancelled);
+            _notice = $"TASK CANCELLED  /  {task.Title}";
+        }
+        catch (InvalidOperationException exception)
+        {
+            _notice = $"CANCEL NOT APPLIED  /  {exception.Message}";
+        }
+    }
+
+    private void OnTaskChanged(WorkItem task)
+    {
+        _pendingActivity.Enqueue($"{task.Title}  →  {task.Status.ToString().ToUpperInvariant()}");
+    }
+
+    private void AddActivity(string message) =>
+        _pendingActivity.Enqueue($"{DateTime.Now:HH:mm:ss}  {message}");
+
+    private void DrainActivity()
+    {
+        while (_pendingActivity.TryDequeue(out var message))
+        {
+            _activityFeed.Enqueue($"{DateTime.Now:HH:mm:ss}  {message}");
+            while (_activityFeed.Count > 6)
+                _activityFeed.Dequeue();
+        }
+    }
+
+    private WorkItem? FindActiveTask(string agentId) =>
+        _orchestrator.Tasks
+            .Where(task => task.AssignedAgentId == agentId && IsAgentActive(task.Status))
+            .OrderByDescending(task => task.CreatedAt)
+            .FirstOrDefault();
+
+    private WorkItem? FindLatestAgentTask(string agentId) =>
+        _orchestrator.Tasks
+            .Where(task => task.AssignedAgentId == agentId)
+            .OrderByDescending(task => task.CreatedAt)
+            .FirstOrDefault();
+
+    private static bool IsAgentActive(WorkItemStatus status) =>
+        status is WorkItemStatus.Assigned or WorkItemStatus.Running
+            or WorkItemStatus.Waiting or WorkItemStatus.NeedsApproval;
+
+    private static bool IsUnresolved(WorkItemStatus status) =>
+        status is WorkItemStatus.Queued or WorkItemStatus.Planned
+            or WorkItemStatus.Assigned or WorkItemStatus.Running
+            or WorkItemStatus.Waiting or WorkItemStatus.NeedsApproval;
+
+    private static string GetAgentState(WorkItem? task) => task?.Status switch
+    {
+        WorkItemStatus.Assigned => "WALKING",
+        WorkItemStatus.Running => "WORKING",
+        WorkItemStatus.Waiting => "WAITING",
+        WorkItemStatus.NeedsApproval => "APPROVAL",
+        _ => "IDLE"
+    };
+
+    private static Color GetAgentColor(WorkItem? task) => task?.Status switch
+    {
+        WorkItemStatus.Assigned => new Color("#22d3ee"),
+        WorkItemStatus.Running => new Color("#4ade80"),
+        WorkItemStatus.Waiting => new Color("#fbbf24"),
+        WorkItemStatus.NeedsApproval => new Color("#fb923c"),
+        _ => new Color("#64748b")
+    };
 
     private void DrawGrid()
     {
         for (var x = 0; x <= (int)_worldSize.X; x += 40)
-            DrawLine(new Vector2(x, 160), new Vector2(x, 820), new Color("#142235"), 1);
-        for (var y = 160; y <= 820; y += 40)
+            DrawLine(new Vector2(x, 160), new Vector2(x, 670), new Color("#142235"), 1);
+        for (var y = 160; y <= 670; y += 40)
             DrawLine(new Vector2(40, y), new Vector2(1380, y), new Color("#142235"), 1);
+    }
+
+    private void DrawButton(Rect2 rect, string fill, string accent, string label)
+    {
+        DrawRect(rect, new Color(fill));
+        DrawRect(rect, new Color(accent), false, 2);
+        DrawString(ThemeDB.FallbackFont, rect.Position + new Vector2(14, 28),
+            label, HorizontalAlignment.Left, -1, 12, new Color("#f0f9ff"));
     }
 
     private void DrawBuilding(Rect2 rect, string label, string accent)
@@ -152,20 +331,21 @@ public partial class Main : Node2D
 
     private void DrawAgent(AgentVisual visual)
     {
-        var activeTask = _orchestrator.Tasks.FirstOrDefault(task =>
-            task.AssignedAgentId == visual.Profile.Id
-            && task.Status is WorkItemStatus.Assigned or WorkItemStatus.Running);
-        var isAssigned = activeTask is not null;
-        var body = isAssigned ? new Color("#22d3ee") : new Color("#64748b");
+        var task = FindActiveTask(visual.Profile.Id);
+        var state = GetAgentState(task);
         var position = visual.Position;
 
-        if (isAssigned)
+        if (task is not null)
             DrawLine(position, visual.Workstation, new Color("#164e63"), 2);
 
-        // Small, deliberately robotic marker rather than a human-like avatar.
+        if (visual.Profile.Id == _selectedAgentId)
+            DrawRect(new Rect2(position + new Vector2(-15, -15), new Vector2(30, 30)),
+                new Color("#f8fafc"), false, 2);
+
         DrawRect(new Rect2(position + new Vector2(-10, -10), new Vector2(20, 20)),
             new Color("#0f2438"));
-        DrawRect(new Rect2(position + new Vector2(-7, -7), new Vector2(14, 14)), body);
+        DrawRect(new Rect2(position + new Vector2(-7, -7), new Vector2(14, 14)),
+            GetAgentColor(task));
         DrawRect(new Rect2(position + new Vector2(-4, -3), new Vector2(3, 3)),
             new Color("#e0f2fe"));
         DrawRect(new Rect2(position + new Vector2(2, -3), new Vector2(3, 3)),
@@ -175,33 +355,81 @@ public partial class Main : Node2D
             visual.Profile.DisplayName, HorizontalAlignment.Center, 96, 12,
             new Color("#e2e8f0"));
         DrawString(ThemeDB.FallbackFont, position + new Vector2(-48, 44),
-            isAssigned ? "ASSIGNED" : "IDLE", HorizontalAlignment.Center, 96, 10,
-            isAssigned ? new Color("#67e8f9") : new Color("#94a3b8"));
+            state, HorizontalAlignment.Center, 96, 10, GetAgentColor(task));
+    }
+
+    private void DrawAgentInspector()
+    {
+        var panel = new Rect2(980, 88, 388, 82);
+        DrawRect(panel, new Color("#101d2e"));
+        DrawRect(panel, new Color("#29445f"), false, 1);
+
+        var visual = _visuals.FirstOrDefault(item => item.Profile.Id == _selectedAgentId);
+        if (visual is null)
+            return;
+
+        var task = FindLatestAgentTask(visual.Profile.Id);
+        var activeTask = FindActiveTask(visual.Profile.Id);
+        DrawString(ThemeDB.FallbackFont, panel.Position + new Vector2(12, 22),
+            $"SELECTED  /  {visual.Profile.DisplayName.ToUpperInvariant()}  /  {visual.Profile.Role.ToString().ToUpperInvariant()}",
+            HorizontalAlignment.Left, 360, 11, new Color("#e2e8f0"));
+        DrawString(ThemeDB.FallbackFont, panel.Position + new Vector2(12, 43),
+            $"STATE: {GetAgentState(activeTask)}",
+            HorizontalAlignment.Left, 360, 11, GetAgentColor(activeTask));
+        DrawString(ThemeDB.FallbackFont, panel.Position + new Vector2(12, 64),
+            task is null ? "No task history" : $"{task.Title}  /  {task.Status.ToString().ToUpperInvariant()}",
+            HorizontalAlignment.Left, 360, 10, new Color("#94a3b8"));
     }
 
     private void DrawTaskPanel()
     {
-        var panel = new Rect2(48, 745, 1320, 92);
+        var panel = new Rect2(48, 690, 770, 150);
         DrawRect(panel, new Color("#101d2e"));
         DrawRect(panel, new Color("#29445f"), false, 1);
-        DrawString(ThemeDB.FallbackFont, panel.Position + new Vector2(16, 25),
-            "TASK QUEUE", HorizontalAlignment.Left, -1, 13, new Color("#cbd5e1"));
+        DrawString(ThemeDB.FallbackFont, panel.Position + new Vector2(14, 22),
+            "TASK BOARD  /  LATEST 4", HorizontalAlignment.Left, -1, 12,
+            new Color("#cbd5e1"));
 
-        var tasks = _orchestrator.Tasks.OrderByDescending(task => task.CreatedAt).Take(3).ToArray();
+        var tasks = _orchestrator.Tasks
+            .OrderByDescending(task => task.CreatedAt)
+            .Take(4)
+            .ToArray();
+
         if (tasks.Length == 0)
         {
-            DrawString(ThemeDB.FallbackFont, panel.Position + new Vector2(16, 57),
-                "No tasks yet. Create a research task to see an agent receive and navigate to an assignment.",
-                HorizontalAlignment.Left, 1250, 12, new Color("#64748b"));
+            DrawString(ThemeDB.FallbackFont, panel.Position + new Vector2(14, 54),
+                "No tasks submitted. Create a research task to exercise the Core lifecycle.",
+                HorizontalAlignment.Left, 730, 11, new Color("#64748b"));
             return;
         }
 
-        var task = tasks[0];
-        DrawString(ThemeDB.FallbackFont, panel.Position + new Vector2(16, 55),
-            $"{task.Title}   •   {task.Status.ToString().ToUpperInvariant()}   •   AGENT: {task.AssignedAgentId}",
-            HorizontalAlignment.Left, 1250, 13, new Color("#67e8f9"));
-        DrawString(ThemeDB.FallbackFont, panel.Position + new Vector2(16, 76),
-            "Execution is deliberately not simulated: no Researcher handler is registered yet.",
-            HorizontalAlignment.Left, 1250, 11, new Color("#fbbf24"));
+        for (var index = 0; index < tasks.Length; index++)
+        {
+            var task = tasks[index];
+            var agent = string.IsNullOrWhiteSpace(task.AssignedAgentId)
+                ? "UNASSIGNED"
+                : task.AssignedAgentId.ToUpperInvariant();
+            DrawString(ThemeDB.FallbackFont, panel.Position + new Vector2(14, 47 + index * 24),
+                $"{task.Title}   /   {task.Status.ToString().ToUpperInvariant()}   /   {agent}",
+                HorizontalAlignment.Left, 730, 11, new Color("#7dd3fc"));
+        }
+    }
+
+    private void DrawActivityPanel()
+    {
+        var panel = new Rect2(838, 690, 530, 150);
+        DrawRect(panel, new Color("#101d2e"));
+        DrawRect(panel, new Color("#29445f"), false, 1);
+        DrawString(ThemeDB.FallbackFont, panel.Position + new Vector2(14, 22),
+            "LIVE ACTIVITY  /  CORE EVENTS", HorizontalAlignment.Left, -1, 12,
+            new Color("#cbd5e1"));
+
+        var entries = _activityFeed.Reverse().Take(6).ToArray();
+        for (var index = 0; index < entries.Length; index++)
+        {
+            DrawString(ThemeDB.FallbackFont, panel.Position + new Vector2(14, 45 + index * 17),
+                entries[index], HorizontalAlignment.Left, 500, 9,
+                new Color("#94a3b8"));
+        }
     }
 }
