@@ -16,7 +16,7 @@ Status: Done means committed to this repository; Planned means not implemented o
 
 ## Simulation and orchestration
 - [x] Bounded asynchronous task execution engine with role-based handlers.
-- [x] Add pause/resume dispatch control and a latched emergency stop that cancels active execution.
+- [x] Add pause/resume dispatch control and a latched emergency stop that signals cancellation to active handlers.
 - [x] Inference-backed handler contract for agent work.
 - [x] Publish immutable task lifecycle snapshots to event subscribers.
 - [x] Handle cancellation while queued for an execution slot.
@@ -30,7 +30,7 @@ Status: Done means committed to this repository; Planned means not implemented o
 - [x] Add task cancellation for assigned, running, waiting and approval-blocked work.
 - [x] Add basic assignment-driven movement toward role workstations.
 - [ ] Add pathfinding, collision avoidance and building occupancy.
-- [x] Add pause/resume dispatch controls and emergency stop (restart required to recover from the latched stop).
+- [x] Add pause/resume dispatch controls and cooperative emergency stop (restart required to recover from the latched stop).
 - [ ] Add persisted task/event history.
 
 ## AI and model management
