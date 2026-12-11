@@ -12,9 +12,9 @@ Status: Done means committed to this repository; Planned means not implemented o
 - [x] Initial 2D world rendering prototype.
 - [x] Initial task-state unit tests and cross-platform CI workflow.
 - [x] Configure a dedicated CircleCI Windows Server 2022 validation job.
-- [ ] Run and record a successful Windows build and test.
-- [ ] Validate Godot editor import and launch on Windows.
-- [ ] Perform visual GUI acceptance testing on Windows.
+- [x] Run and record a successful Windows solution build and Core test run (24/24 passed; CircleCI pipeline #62).
+- [x] Validate Godot editor import/build and headless scene startup on Windows (pipeline #62; artifacts uploaded).
+- [ ] Perform visual GUI rendering acceptance testing on Windows.
 
 ## Simulation and orchestration
 - [x] Bounded asynchronous task execution engine with role-based handlers.
