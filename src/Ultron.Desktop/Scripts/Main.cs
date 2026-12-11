@@ -73,6 +73,7 @@ public partial class Main : Node2D
     }
 
     private readonly TaskOrchestrator _orchestrator = new();
+    private readonly ExecutionControl _executionControl = new();
     private readonly TaskExecutionEngine _executionEngine;
     private readonly List<AgentVisual> _visuals = [];
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _taskCancellations = new();
@@ -80,6 +81,8 @@ public partial class Main : Node2D
     private readonly Queue<string> _activityFeed = new();
     private readonly Rect2 _createTaskButton = new(48, 112, 220, 44);
     private readonly Rect2 _cancelTaskButton = new(284, 112, 180, 44);
+    private readonly Rect2 _dispatchButton = new(480, 112, 180, 44);
+    private readonly Rect2 _emergencyStopButton = new(676, 112, 180, 44);
     private readonly Vector2 _worldSize = new(1440, 900);
     private string _selectedAgentId = "researcher";
     private string _notice = "SYSTEM READY  /  No tasks submitted";
@@ -90,7 +93,8 @@ public partial class Main : Node2D
         _executionEngine = new TaskExecutionEngine(
             _orchestrator,
             new AutonomyPolicy(),
-            [CreateResearcherHandler()]);
+            [CreateResearcherHandler()],
+            _executionControl);
     }
 
     public override void _Ready()
@@ -126,7 +130,11 @@ public partial class Main : Node2D
         }
 
         var latest = _orchestrator.Tasks.OrderByDescending(task => task.CreatedAt).FirstOrDefault();
-        if (latest is not null)
+        if (_executionControl.IsEmergencyStopped)
+            _notice = "EMERGENCY STOP  /  All active execution cancelled; restart required";
+        else if (_executionControl.IsPaused)
+            _notice = "DISPATCH PAUSED  /  Existing handlers continue; new work is held";
+        else if (latest is not null)
             _notice = $"LATEST TASK  /  {latest.Status.ToString().ToUpperInvariant()}  /  {latest.Title}";
 
         QueueRedraw();
@@ -148,6 +156,20 @@ public partial class Main : Node2D
         if (_cancelTaskButton.HasPoint(click.Position))
         {
             CancelLatestTask();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (_dispatchButton.HasPoint(click.Position))
+        {
+            ToggleDispatchPause();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (_emergencyStopButton.HasPoint(click.Position))
+        {
+            TriggerEmergencyStop();
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -178,8 +200,11 @@ public partial class Main : Node2D
 
         DrawButton(_createTaskButton, "#075985", "#38bdf8", "＋  CREATE RESEARCH TASK");
         DrawButton(_cancelTaskButton, "#7f1d1d", "#f87171", "CANCEL LATEST TASK");
-        DrawString(ThemeDB.FallbackFont, new Vector2(490, 140),
-            _notice, HorizontalAlignment.Left, 470, 12, new Color("#7dd3fc"));
+        DrawButton(_dispatchButton, "#334155", "#94a3b8",
+            _executionControl.IsPaused ? "RESUME DISPATCH" : "PAUSE DISPATCH");
+        DrawButton(_emergencyStopButton, "#7f1d1d", "#ef4444", "EMERGENCY STOP");
+        DrawString(ThemeDB.FallbackFont, new Vector2(880, 140),
+            _notice, HorizontalAlignment.Left, 490, 11, new Color("#7dd3fc"));
 
         DrawAgentInspector();
         DrawBuilding(new Rect2(80, 190, 220, 145), "RESEARCH LAB", "#0e7490");
@@ -209,6 +234,12 @@ public partial class Main : Node2D
 
     private void CreateResearchTask()
     {
+        if (_executionControl.IsEmergencyStopped)
+        {
+            _notice = "EMERGENCY STOP  /  Restart ULTRON to resume";
+            return;
+        }
+
         _taskNumber++;
         var task = _orchestrator.Submit(
             $"Research task {_taskNumber}",
@@ -238,6 +269,68 @@ public partial class Main : Node2D
             if (_taskCancellations.TryRemove(taskId, out var cancellation))
                 cancellation.Dispose();
         }
+    }
+
+    private void ToggleDispatchPause()
+    {
+        if (_executionControl.IsEmergencyStopped)
+            return;
+
+        if (_executionControl.IsPaused)
+        {
+            _executionControl.Resume();
+            _notice = "DISPATCH RESUMED  /  New assigned tasks may execute";
+            AddActivity("Operator resumed task dispatch.");
+        }
+        else
+        {
+            _executionControl.Pause();
+            _notice = "DISPATCH PAUSED  /  Running handlers continue; new work is held";
+            AddActivity("Operator paused task dispatch.");
+        }
+    }
+
+    private void TriggerEmergencyStop()
+    {
+        if (_executionControl.IsEmergencyStopped)
+            return;
+
+        _executionControl.EmergencyStop();
+        foreach (var pair in _taskCancellations.ToArray())
+        {
+            try
+            {
+                pair.Value.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The task completed while the stop command was being applied.
+            }
+        }
+
+        foreach (var task in _orchestrator.Tasks.Where(item => IsUnresolved(item.Status)))
+        {
+            if (task.Status is WorkItemStatus.Assigned or WorkItemStatus.Running)
+                continue;
+
+            try
+            {
+                _orchestrator.Transition(task.Id, WorkItemStatus.Cancelled);
+            }
+            catch (InvalidOperationException)
+            {
+                // A concurrent completion already moved this task to a terminal state.
+            }
+        }
+
+        _notice = "EMERGENCY STOP  /  All active execution cancelled; restart required";
+        AddActivity("EMERGENCY STOP activated. Execution is latched off until restart.");
+    }
+
+    public override void _ExitTree()
+    {
+        _executionControl.EmergencyStop();
+        _executionControl.Dispose();
     }
 
     private void CancelLatestTask()
