@@ -1,0 +1,30 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ultron.Core", "src\Ultron.Core\Ultron.Core.csproj", "{A13D7F02-14A8-4C1C-AC7D-55D3DB8A8E01}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ultron.Desktop", "src\Ultron.Desktop\Ultron.Desktop.csproj", "{B24E8F13-25B9-4D2D-BD8E-66E4EC9B9F12}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ultron.Core.Tests", "tests\Ultron.Core.Tests\Ultron.Core.Tests.csproj", "{C35F9024-36CA-4E3E-CE9F-77F5FDA0A023}"
+EndProject
+Global
+  GlobalSection(SolutionConfigurationPlatforms) = preSolution
+    Debug|Any CPU = Debug|Any CPU
+    Release|Any CPU = Release|Any CPU
+  EndGlobalSection
+  GlobalSection(ProjectConfigurationPlatforms) = postSolution
+    {A13D7F02-14A8-4C1C-AC7D-55D3DB8A8E01}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {A13D7F02-14A8-4C1C-AC7D-55D3DB8A8E01}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {A13D7F02-14A8-4C1C-AC7D-55D3DB8A8E01}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {A13D7F02-14A8-4C1C-AC7D-55D3DB8A8E01}.Release|Any CPU.Build.0 = Release|Any CPU
+    {B24E8F13-25B9-4D2D-BD8E-66E4EC9B9F12}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {B24E8F13-25B9-4D2D-BD8E-66E4EC9B9F12}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {B24E8F13-25B9-4D2D-BD8E-66E4EC9B9F12}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {B24E8F13-25B9-4D2D-BD8E-66E4EC9B9F12}.Release|Any CPU.Build.0 = Release|Any CPU
+    {C35F9024-36CA-4E3E-CE9F-77F5FDA0A023}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {C35F9024-36CA-4E3E-CE9F-77F5FDA0A023}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {C35F9024-36CA-4E3E-CE9F-77F5FDA0A023}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {C35F9024-36CA-4E3E-CE9F-77F5FDA0A023}.Release|Any CPU.Build.0 = Release|Any CPU
+  EndGlobalSection
+EndGlobal
