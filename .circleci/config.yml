@@ -78,11 +78,12 @@ jobs:
             fi
             printf '%s\\n' "$status" > artifacts/desktop-exit-code.txt
             exit 0
-      - when: always
-        steps:
-          - store_artifacts:
-              path: artifacts
-              destination: desktop-validation-logs
+      - when:
+          condition: always
+          steps:
+            - store_artifacts:
+                path: artifacts
+                destination: desktop-validation-logs
       - run:
           name: Return desktop smoke result
           command: exit "$(cat artifacts/desktop-exit-code.txt)"
