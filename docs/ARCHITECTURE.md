@@ -50,7 +50,7 @@ Unrestricted shell execution is disabled. Tool adapters must validate paths, enf
 - Handlers return one explicit outcome: succeeded, waiting, needs approval or failed.
 - Success requires a non-empty result summary; exceptions and cancellation are recorded as task state changes.
 - Cancellation while waiting for an execution slot now transitions an assigned task to Cancelled instead of leaving it stuck.
-- The inference-backed handler uses the provider-neutral IInferenceProvider contract. A real offline provider (llama.cpp/GGUF) is still a separate implementation.
+- The inference-backed handler uses the provider-neutral IInferenceProvider contract. The first concrete adapter, Ultron.Inference.LlamaCpp, calls a local llama.cpp OpenAI-compatible chat-completions endpoint.
 - The current engine does not expose shell, network, or arbitrary file capabilities. Those require separately reviewed, permission-enforcing adapters.
 
 ## Truthful simulation
@@ -63,7 +63,7 @@ Unrestricted shell execution is disabled. Tool adapters must validate paths, enf
 - Success is recorded only after an executor returns a non-empty result; independent verification is a separate Inspector workflow.
 - TaskOrchestrator publishes immutable task snapshots after creation, assignment and lifecycle transitions. Subscribers are notified outside the coordinator lock.
 - The Godot control room consumes these events for its activity feed and reads Core task snapshots for agent movement, state labels, task board and agent inspector.
-- The Researcher currently has an explicit inference-unavailable handler. It exercises the real bounded execution path and records Waiting because no local inference provider is configured; it does not fabricate research or completion.
+- The Researcher uses the llama.cpp adapter when ULTRON_LLAMACPP_URL is configured; otherwise it records Waiting with a configuration explanation. The adapter accepts loopback HTTP only, disables redirects in its owned HTTP client, supports cancellation and does not start processes or download models.
 - The desktop control room includes operator cancellation for assigned, running, waiting and approval-blocked tasks. Pause/resume and emergency stop remain planned.
 
 ## Persistence
@@ -80,6 +80,9 @@ Implemented in this foundation:
 - Bounded asynchronous task execution engine with role-based handlers.
 - Cancellation handling before an execution slot is acquired.
 - Inference-backed handler using the provider-neutral inference contract.
+- A local llama.cpp HTTP adapter restricted to loopback endpoints.
+- Non-streaming chat-completion request/response parsing, token usage extraction and cancellation propagation.
+- Unit tests for loopback restrictions, request shape, response parsing and server errors.
 - Unit tests for task execution outcomes, cancellation and lifecycle event notifications.
 - Balanced-autonomy configuration defaults.
 - Godot world scene with six Core-backed agent profiles.
@@ -88,7 +91,8 @@ Implemented in this foundation:
 - Task board, selected-agent inspector, live activity feed and task cancellation control.
 
 Not implemented yet:
-- Real llama.cpp inference or GGUF loading.
+- End-to-end execution against an actual installed llama.cpp server and GGUF model has not yet been run on Windows.
+- GGUF metadata/quantization inspection, model catalog and resource-aware model loading.
 - SQLite persistence and migrations.
 - Model catalog discovery and downloads.
 - Pathfinding, collision avoidance and building occupancy.
