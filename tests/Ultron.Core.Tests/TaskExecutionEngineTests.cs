@@ -75,6 +75,26 @@ public sealed class TaskExecutionEngineTests
     }
 
     [Fact]
+    public async Task ExecuteAsyncCancelsAssignedTaskWhenTokenIsAlreadyCancelled()
+    {
+        var orchestrator = CreateOrchestrator(out var task);
+        var engine = new TaskExecutionEngine(
+            orchestrator,
+            new AutonomyPolicy(),
+            [new FakeHandler(
+                AgentRole.Researcher,
+                new TaskExecutionResult(TaskExecutionOutcome.Succeeded, "Should not run."))]);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        var result = await engine.ExecuteAsync(task.Id, cancellation.Token);
+
+        Assert.Equal(WorkItemStatus.Cancelled, result.Status);
+        Assert.Equal(0, result.Attempt);
+        Assert.Equal(WorkItemStatus.Cancelled, orchestrator.GetTask(task.Id).Status);
+    }
+
+    [Fact]
     public void ConstructorRejectsZeroExecutionCapacity()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
