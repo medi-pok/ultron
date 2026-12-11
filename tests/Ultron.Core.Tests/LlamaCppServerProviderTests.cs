@@ -38,8 +38,10 @@ public sealed class LlamaCppServerProviderTests
         Assert.Equal("qwen-local", result.ModelId);
         Assert.Equal(24, result.PromptTokens);
         Assert.Equal(7, result.CompletionTokens);
-        Assert.Equal(HttpMethod.Post, capturedRequest!.Method);
-        Assert.Equal("http://127.0.0.1:8080/v1/chat/completions", capturedRequest.RequestUri!.ToString());
+        var sentRequest = capturedRequest
+            ?? throw new InvalidOperationException("The HTTP request was not captured.");
+        Assert.Equal(HttpMethod.Post, sentRequest.Method);
+        Assert.Equal("http://127.0.0.1:8080/v1/chat/completions", sentRequest.RequestUri!.ToString());
 
         using var body = JsonDocument.Parse(capturedBody!);
         Assert.Equal("qwen-local", body.RootElement.GetProperty("model").GetString());
