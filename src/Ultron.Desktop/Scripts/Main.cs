@@ -22,7 +22,6 @@ public partial class Main : Node2D
 
     private readonly TaskOrchestrator _orchestrator = new();
     private readonly List<AgentVisual> _visuals = [];
-    private readonly Dictionary<string, AgentVisual> _visualById = new(StringComparer.Ordinal);
     private readonly Rect2 _createTaskButton = new(48, 112, 220, 44);
     private readonly Vector2 _worldSize = new(1440, 900);
     private int _taskNumber;
@@ -113,7 +112,6 @@ public partial class Main : Node2D
         _orchestrator.RegisterAgent(profile);
         var visual = new AgentVisual(profile, home, workstation);
         _visuals.Add(visual);
-        _visualById.Add(id, visual);
     }
 
     private void CreateResearchTask()
