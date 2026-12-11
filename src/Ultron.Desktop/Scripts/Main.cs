@@ -72,8 +72,8 @@ public partial class Main : Node2D
         RegisterAgent("researcher", "Researcher", AgentRole.Researcher, new Vector2(470, 420), new Vector2(190, 270));
         RegisterAgent("engineer", "Engineer", AgentRole.Engineer, new Vector2(750, 420), new Vector2(510, 270));
         RegisterAgent("analyst", "Analyst", AgentRole.Analyst, new Vector2(1030, 420), new Vector2(830, 270));
-        RegisterAgent("inspector", "Inspector", AgentRole.Inspector, new Vector2(470, 700), new Vector2(1150, 270));
-        RegisterAgent("archivist", "Archivist", AgentRole.Archivist, new Vector2(750, 700), new Vector2(510, 590));
+        RegisterAgent("inspector", "Inspector", AgentRole.Inspector, new Vector2(1300, 420), new Vector2(1150, 270));
+        RegisterAgent("archivist", "Archivist", AgentRole.Archivist, new Vector2(750, 370), new Vector2(510, 590));
 
         AddActivity("Control room initialized. Six Core-backed agents are online.");
         AddActivity("Research execution is gated until a real local inference provider is configured.");
@@ -252,8 +252,7 @@ public partial class Main : Node2D
         _pendingActivity.Enqueue($"{task.Title}  →  {task.Status.ToString().ToUpperInvariant()}");
     }
 
-    private void AddActivity(string message) =>
-        _pendingActivity.Enqueue($"{DateTime.Now:HH:mm:ss}  {message}");
+    private void AddActivity(string message) => _pendingActivity.Enqueue(message);
 
     private void DrainActivity()
     {
