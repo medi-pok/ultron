@@ -131,7 +131,7 @@ public partial class Main : Node2D
 
         var latest = _orchestrator.Tasks.OrderByDescending(task => task.CreatedAt).FirstOrDefault();
         if (_executionControl.IsEmergencyStopped)
-            _notice = "EMERGENCY STOP  /  All active execution cancelled; restart required";
+            _notice = "EMERGENCY STOP  /  Cancellation signalled; restart required";
         else if (_executionControl.IsPaused)
             _notice = "DISPATCH PAUSED  /  Existing handlers continue; new work is held";
         else if (latest is not null)
@@ -324,7 +324,7 @@ public partial class Main : Node2D
         }
 
         _notice = "EMERGENCY STOP  /  All active execution cancelled; restart required";
-        AddActivity("EMERGENCY STOP activated. Execution is latched off until restart.");
+        AddActivity("EMERGENCY STOP activated. Cancellation was signalled; the stop remains latched until restart.");
     }
 
     public override void _ExitTree()
