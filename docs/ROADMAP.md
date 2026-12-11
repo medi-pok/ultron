@@ -1,0 +1,43 @@
+# ULTRON Roadmap
+
+Status: Done means committed to this repository; Planned means not implemented or verified.
+
+## Foundation
+- [x] Dedicated private repository and initial project layout.
+- [x] Godot .NET desktop project and engine-independent Core library.
+- [x] Six initial agent role definitions.
+- [x] Explicit task lifecycle and transition rules.
+- [x] Balanced-autonomy configuration defaults.
+- [x] In-memory task coordinator and inference-provider interface.
+- [x] Initial 2D world rendering prototype.
+- [x] Initial task-state unit tests and Windows CI workflow.
+- [ ] Run and record a successful Windows build and test.
+- [ ] Validate Godot editor import and launch on Windows.
+
+## Simulation and orchestration
+- [ ] Bind visible agents to real Core agent and task state.
+- [ ] Implement deterministic navigation and building occupancy.
+- [ ] Add task board, agent inspector, event feed and system monitor.
+- [ ] Add pause, resume, cancellation and recovery.
+
+## AI and model management
+- [ ] Implement llama.cpp adapter and real GGUF inference.
+- [ ] Inspect model metadata, quantization and compatibility.
+- [ ] Implement model routing and shared inference scheduling.
+- [ ] Add resource-aware load/unload and measured concurrency.
+- [ ] Benchmark model combinations against the 14B total-library target.
+
+## Storage and tools
+- [ ] Add SQLite persistence and versioned migrations.
+- [ ] Add artifact manager and bounded workspace file tools.
+- [ ] Add approval queue, audit log and permission enforcement.
+- [ ] Add local document indexing and retrieval.
+
+## Productization
+- [ ] First-run setup and hardware detection.
+- [ ] Windows installer and uninstaller.
+- [ ] Diagnostics, backup/restore and crash recovery.
+- [ ] End-to-end acceptance tests and release checklist.
+
+## Release gate
+ULTRON is not a functional release until real offline inference, persisted tasks, real tool execution, truthful world state, permission checks and clean Windows installation have been tested on a Windows machine.
