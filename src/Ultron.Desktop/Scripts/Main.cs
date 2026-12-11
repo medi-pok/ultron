@@ -44,7 +44,7 @@ public partial class Main : Node2D
 
     private static IAgentTaskHandler CreateResearcherHandler()
     {
-        var endpoint = Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_URL");
+        var endpoint = System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_URL");
         if (string.IsNullOrWhiteSpace(endpoint))
         {
             return new InferenceUnavailableHandler(
@@ -59,7 +59,7 @@ public partial class Main : Node2D
 
         try
         {
-            var modelId = Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_MODEL");
+            var modelId = System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_MODEL");
             var provider = new LlamaCppServerProvider(
                 serverUri,
                 string.IsNullOrWhiteSpace(modelId) ? "local-model" : modelId);
@@ -107,7 +107,7 @@ public partial class Main : Node2D
         RegisterAgent("archivist", "Archivist", AgentRole.Archivist, new Vector2(750, 370), new Vector2(510, 590));
 
         AddActivity("Control room initialized. Six Core-backed agents are online.");
-        AddActivity(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_URL"))
+        AddActivity(string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_URL"))
             ? "Researcher is waiting: configure a local llama.cpp server to enable offline inference."
             : "Local llama.cpp endpoint configured. The first task will verify that the server is reachable.");
         QueueRedraw();
