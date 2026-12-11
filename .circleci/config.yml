@@ -25,7 +25,7 @@ jobs:
                 --verbosity normal > artifacts/core-tests.log 2>&1
               test_status=$?
             fi
-            printf '%s\n' "$test_status" > artifacts/core-exit-code.txt
+            printf '%s\\n' "$test_status" > artifacts/core-exit-code.txt
             cat artifacts/core-restore.log
             if [ -f artifacts/core-tests.log ]; then cat artifacts/core-tests.log; fi
             exit 0
@@ -45,30 +45,47 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Install Godot headless runtime dependencies
+          name: Install, restore, build and smoke-test with diagnostics
           command: |
-            apt-get update
-            if apt-cache show libasound2t64 >/dev/null 2>&1; then
-              AUDIO_PACKAGE=libasound2t64
-            else
-              AUDIO_PACKAGE=libasound2
+            mkdir -p artifacts
+            set +e
+            apt-get update > artifacts/desktop-apt-update.log 2>&1
+            status=$?
+            if [ "$status" -eq 0 ]; then
+              if apt-cache show libasound2t64 >/dev/null 2>&1; then
+                AUDIO_PACKAGE=libasound2t64
+              else
+                AUDIO_PACKAGE=libasound2
+              fi
+              apt-get install --yes --no-install-recommends \
+                ca-certificates curl unzip \
+                libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 \
+                libxrandr2 libxrender1 libxfixes3 libxkbcommon0 libpulse0 \
+                libudev1 "$AUDIO_PACKAGE" > artifacts/desktop-apt-install.log 2>&1
+              status=$?
             fi
-            apt-get install --yes --no-install-recommends \
-              ca-certificates curl unzip \
-              libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 \
-              libxrandr2 libxrender1 libxfixes3 libxkbcommon0 libpulse0 \
-              libudev1 "${AUDIO_PACKAGE}"
-            rm -rf /var/lib/apt/lists/*
+            cat artifacts/desktop-apt-update.log
+            if [ -f artifacts/desktop-apt-install.log ]; then cat artifacts/desktop-apt-install.log; fi
+            if [ "$status" -eq 0 ]; then
+              dotnet restore ULTRON.sln > artifacts/desktop-restore.log 2>&1
+              status=$?
+              cat artifacts/desktop-restore.log
+            fi
+            if [ "$status" -eq 0 ]; then
+              bash scripts/ci/build-godot-desktop.sh > artifacts/desktop-build-smoke.log 2>&1
+              status=$?
+              cat artifacts/desktop-build-smoke.log
+            fi
+            printf '%s\\n' "$status" > artifacts/desktop-exit-code.txt
+            exit 0
+      - when: always
+        steps:
+          - store_artifacts:
+              path: artifacts
+              destination: desktop-validation-logs
       - run:
-          name: Restore complete solution
-          command: dotnet restore ULTRON.sln
-      - run:
-          name: Build and smoke-test Godot desktop
-          command: bash scripts/ci/build-godot-desktop.sh
-          no_output_timeout: 20m
-      - store_artifacts:
-          path: artifacts
-          destination: desktop-validation-logs
+          name: Return desktop smoke result
+          command: exit "$(cat artifacts/desktop-exit-code.txt)"
 
 workflows:
   core-validation:
