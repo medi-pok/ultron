@@ -203,7 +203,7 @@ public partial class Main : Node2D
         DrawButton(_dispatchButton, "#334155", "#94a3b8",
             _executionControl.IsPaused ? "RESUME DISPATCH" : "PAUSE DISPATCH");
         DrawButton(_emergencyStopButton, "#7f1d1d", "#ef4444", "EMERGENCY STOP");
-        DrawString(ThemeDB.FallbackFont, new Vector2(880, 140),
+        DrawString(ThemeDB.FallbackFont, new Vector2(880, 180),
             _notice, HorizontalAlignment.Left, 490, 11, new Color("#7dd3fc"));
 
         DrawAgentInspector();
