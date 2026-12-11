@@ -59,7 +59,7 @@ Unrestricted shell execution is disabled. Tool adapters must validate paths, enf
 - Waiting means a recorded dependency or resource wait exists.
 - Needs approval means a concrete approval request is pending.
 - Idle means no active task is assigned.
-- Success is recorded only after an executor returns a verified result.
+- Success is recorded only after an executor returns a non-empty result; independent verification is a separate Inspector workflow.
 - The current visual prototype is not yet connected to these states.
 
 ## Persistence
