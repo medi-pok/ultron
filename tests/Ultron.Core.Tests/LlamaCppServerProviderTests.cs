@@ -45,7 +45,7 @@ public sealed class LlamaCppServerProviderTests
 
         using var body = JsonDocument.Parse(capturedBody!);
         Assert.Equal("qwen-local", body.RootElement.GetProperty("model").GetString());
-        Assert.Equal(false, body.RootElement.GetProperty("stream").GetBoolean());
+        Assert.False(body.RootElement.GetProperty("stream").GetBoolean());
         Assert.Equal(2, body.RootElement.GetProperty("messages").GetArrayLength());
     }
 
