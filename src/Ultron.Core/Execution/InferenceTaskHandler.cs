@@ -14,6 +14,9 @@ public sealed class InferenceTaskHandler(
 {
     private readonly IInferenceProvider _inferenceProvider =
         inferenceProvider ?? throw new ArgumentNullException(nameof(inferenceProvider));
+    private readonly int _maxOutputTokens = maxOutputTokens > 0
+        ? maxOutputTokens
+        : throw new ArgumentOutOfRangeException(nameof(maxOutputTokens));
 
     public AgentRole Role { get; } = role;
 
@@ -33,7 +36,7 @@ public sealed class InferenceTaskHandler(
                 context.Agent.Id,
                 systemPrompt,
                 context.Task.Description,
-                maxOutputTokens),
+                _maxOutputTokens),
             cancellationToken).ConfigureAwait(false);
 
         return string.IsNullOrWhiteSpace(response.Text)
