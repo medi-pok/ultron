@@ -49,10 +49,9 @@ Implemented:
 - Task board, agent inspector, live activity feed and task cancellation.
 - Provider-neutral inference contract and a llama.cpp adapter for local OpenAI-compatible chat completions.
 - Loopback-only endpoint validation, cancellation support and adapter tests.
-- A CircleCI Windows Server 2022 job for .NET 10 restore/build, Core tests and Godot 4.8 .NET import/headless startup checks.
+- CircleCI Windows Server 2022 pipeline #62 passed: full solution restore/build, 24/24 Core tests, Godot 4.8 .NET editor import/build and headless scene startup. Logs and the TRX test report are stored as CircleCI artifacts.
 
 Still planned or requiring local validation:
-- Record a successful run of the new Windows CI job; CI configuration alone is not a passed Windows test.
 - Run a real GGUF model end-to-end on the Windows desktop.
 - Model catalog, metadata/quantization inspection and resource-aware loading.
 - SQLite persistence and migrations.
@@ -60,7 +59,7 @@ Still planned or requiring local validation:
 - Pathfinding, collision avoidance and building occupancy.
 - Windows graphical rendering acceptance testing and release packaging.
 
-This is an active engineering project, not a finished product. The Windows headless smoke test checks startup, not visible GUI rendering, and does not replace Windows GUI acceptance testing.
+This is an active engineering project, not a finished product. The Windows headless smoke test verifies startup, not visible GUI rendering; Windows GUI acceptance testing remains outstanding.
 
 See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md) and [Local Inference Setup](docs/LOCAL-INFERENCE.md).
 
