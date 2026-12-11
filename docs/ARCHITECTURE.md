@@ -66,7 +66,7 @@ Implemented in this foundation:
 - Provider-neutral inference contract.
 - Balanced-autonomy configuration defaults.
 - Initial Godot world scene with six visual placeholders.
-- Initial task-state unit tests and Windows CI workflow.
+- Initial task-state unit tests and cross-platform CI workflow.
 
 Not implemented yet:
 - Real llama.cpp inference or GGUF loading.
