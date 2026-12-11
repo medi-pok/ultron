@@ -11,8 +11,10 @@ Status: Done means committed to this repository; Planned means not implemented o
 - [x] In-memory task coordinator and inference-provider interface.
 - [x] Initial 2D world rendering prototype.
 - [x] Initial task-state unit tests and cross-platform CI workflow.
+- [x] Configure a dedicated CircleCI Windows Server 2022 validation job.
 - [ ] Run and record a successful Windows build and test.
 - [ ] Validate Godot editor import and launch on Windows.
+- [ ] Perform visual GUI acceptance testing on Windows.
 
 ## Simulation and orchestration
 - [x] Bounded asynchronous task execution engine with role-based handlers.

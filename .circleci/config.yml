@@ -88,8 +88,32 @@ jobs:
           name: Return desktop smoke result
           command: exit "$(cat artifacts/desktop-exit-code.txt)"
 
+  windows-validation:
+    machine:
+      image: windows-server-2022-gui:current
+      shell: powershell.exe -ExecutionPolicy Bypass
+    resource_class: windows.medium
+    working_directory: 'C:\Users\circleci\project'
+    steps:
+      - checkout
+      - run:
+          name: Build, test and smoke-test on Windows
+          command: powershell.exe -ExecutionPolicy Bypass -NoProfile -File scripts/ci/windows-validation.ps1
+      - when:
+          condition: always
+          steps:
+            - store_test_results:
+                path: artifacts/TestResults
+            - store_artifacts:
+                path: artifacts
+                destination: windows-validation
+
 workflows:
   core-validation:
     jobs:
       - core-tests
       - desktop-smoke
+
+  windows-validation:
+    jobs:
+      - windows-validation
