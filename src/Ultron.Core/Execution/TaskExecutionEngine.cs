@@ -59,9 +59,11 @@ public sealed class TaskExecutionEngine
             throw new InvalidOperationException(
                 $"No task handler is registered for agent role '{agent.Role}'.");
 
-        await _capacity.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var capacityAcquired = false;
         try
         {
+            await _capacity.WaitAsync(cancellationToken).ConfigureAwait(false);
+            capacityAcquired = true;
             cancellationToken.ThrowIfCancellationRequested();
 
             var current = _orchestrator.GetTask(taskId);
@@ -133,9 +135,19 @@ public sealed class TaskExecutionEngine
                     $"Execution error: {exception.Message}");
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Cancellation while queued for a bounded execution slot must not leave
+            // the task permanently Assigned.
+            var current = _orchestrator.GetTask(taskId);
+            return current.Status is WorkItemStatus.Assigned or WorkItemStatus.Running
+                ? _orchestrator.Transition(taskId, WorkItemStatus.Cancelled)
+                : current;
+        }
         finally
         {
-            _capacity.Release();
+            if (capacityAcquired)
+                _capacity.Release();
         }
     }
 }
