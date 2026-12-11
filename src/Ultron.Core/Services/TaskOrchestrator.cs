@@ -13,6 +13,12 @@ public sealed class TaskOrchestrator
     private readonly Dictionary<Guid, WorkItem> _tasks = [];
     private readonly object _sync = new();
 
+    /// <summary>
+    /// Raised after a task is created or its lifecycle state changes.
+    /// Subscribers receive an immutable snapshot outside the coordinator lock.
+    /// </summary>
+    public event Action<WorkItem>? TaskChanged;
+
     public IReadOnlyCollection<AgentProfile> Agents
     {
         get { lock (_sync) return _agents.Values.ToArray(); }
@@ -62,11 +68,13 @@ public sealed class TaskOrchestrator
 
         var item = WorkItem.Create(title, description, createdBy);
         lock (_sync) _tasks.Add(item.Id, item);
+        TaskChanged?.Invoke(item);
         return item;
     }
 
     public WorkItem Assign(Guid taskId, string agentId)
     {
+        WorkItem updated;
         lock (_sync)
         {
             if (!_agents.ContainsKey(agentId))
@@ -74,11 +82,13 @@ public sealed class TaskOrchestrator
             if (!_tasks.TryGetValue(taskId, out var current))
                 throw new KeyNotFoundException($"Task '{taskId}' was not found.");
 
-            var updated = TaskStateMachine.Transition(current, WorkItemStatus.Assigned)
+            updated = TaskStateMachine.Transition(current, WorkItemStatus.Assigned)
                 with { AssignedAgentId = agentId };
             _tasks[taskId] = updated;
-            return updated;
         }
+
+        TaskChanged?.Invoke(updated);
+        return updated;
     }
 
     public WorkItem Transition(
@@ -87,12 +97,13 @@ public sealed class TaskOrchestrator
         string? reason = null,
         string? resultSummary = null)
     {
+        WorkItem updated;
         lock (_sync)
         {
             if (!_tasks.TryGetValue(taskId, out var current))
                 throw new KeyNotFoundException($"Task '{taskId}' was not found.");
 
-            var updated = TaskStateMachine.Transition(current, next) with
+            updated = TaskStateMachine.Transition(current, next) with
             {
                 BlockReason = next is WorkItemStatus.Waiting or WorkItemStatus.NeedsApproval
                     or WorkItemStatus.Failed ? reason : null,
@@ -101,7 +112,9 @@ public sealed class TaskOrchestrator
                     : current.ResultSummary
             };
             _tasks[taskId] = updated;
-            return updated;
         }
+
+        TaskChanged?.Invoke(updated);
+        return updated;
     }
 }
