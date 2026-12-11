@@ -6,5 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Ultron.Core/Ultron.Core.csproj" />
+    <ProjectReference Include="../Ultron.Inference.LlamaCpp/Ultron.Inference.LlamaCpp.csproj" />
   </ItemGroup>
 </Project>
