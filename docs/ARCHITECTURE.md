@@ -7,7 +7,7 @@ ULTRON is a standalone Windows desktop application that visualizes and coordinat
 ## Architectural boundaries
 
 - Desktop / Godot .NET: rendering, input, world navigation, HUD and operator controls.
-- Core / .NET: domain models, task lifecycle, policies, orchestration contracts and events.
+- Core / .NET: domain models, task lifecycle, policies, orchestration contracts, execution engine and events.
 - AI adapters: local inference providers (initial target: llama.cpp with GGUF), model catalog, resource-aware loading and scheduling.
 - Storage adapters: SQLite persistence, event history, artifact metadata and retrieval.
 - Tools: explicitly registered capabilities with per-agent allowlists and permission checks.
@@ -42,6 +42,16 @@ Approval required by default: external network access, software installation, de
 
 Unrestricted shell execution is disabled. Tool adapters must validate paths, enforce workspace boundaries, log actions and support cancellation.
 
+## Task execution contract
+
+- Only assigned tasks can enter the execution engine.
+- A role handler must be explicitly registered before that role can execute work.
+- Active execution slots are bounded by AutonomyPolicy.MaxActiveTasks.
+- Handlers return one explicit outcome: succeeded, waiting, needs approval or failed.
+- Success requires a non-empty result summary; exceptions and cancellation are recorded as task state changes.
+- The inference-backed handler uses the provider-neutral IInferenceProvider contract. A real offline provider (llama.cpp/GGUF) is still a separate implementation.
+- The current engine does not expose shell, network, or arbitrary file capabilities. Those require separately reviewed, permission-enforcing adapters.
+
 ## Truthful simulation
 
 - Walking means the agent has a real destination derived from an assignment or workflow.
@@ -50,8 +60,7 @@ Unrestricted shell execution is disabled. Tool adapters must validate paths, enf
 - Needs approval means a concrete approval request is pending.
 - Idle means no active task is assigned.
 - Success is recorded only after an executor returns a verified result.
-
-Purely decorative activity must never be presented as real work.
+- The current visual prototype is not yet connected to these states.
 
 ## Persistence
 
@@ -62,19 +71,20 @@ SQLite is planned for agents, tasks, events, approvals, model metadata, settings
 Implemented in this foundation:
 - Core agent and task domain types.
 - Explicit task lifecycle transition rules.
-- In-memory task/agent coordinator.
-- Provider-neutral inference contract.
+- In-memory task/agent coordinator with lookup and result recording.
+- Bounded asynchronous task execution engine with role-based handlers.
+- Inference-backed handler using the provider-neutral inference contract.
+- Unit tests for task execution outcomes and failure handling.
 - Balanced-autonomy configuration defaults.
 - Initial Godot world scene with six visual placeholders.
-- Initial task-state unit tests and cross-platform CI workflow.
 
 Not implemented yet:
 - Real llama.cpp inference or GGUF loading.
 - SQLite persistence and migrations.
 - Model catalog discovery and downloads.
 - Real navigation tied to task state.
-- Model-backed agent planning and delegation.
-- Tool execution adapters and approval UI.
+- Model-backed planning and delegation.
+- Permission-enforcing tool adapters and approval UI.
 - Installer, first-run wizard, telemetry and release packaging.
 
 ## Build prerequisites
