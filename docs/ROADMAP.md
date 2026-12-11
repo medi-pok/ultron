@@ -19,7 +19,10 @@ Status: Done means committed to this repository; Planned means not implemented o
 - [x] Inference-backed handler contract for agent work.
 - [x] Publish immutable task lifecycle snapshots to event subscribers.
 - [x] Handle cancellation while queued for an execution slot.
-- [ ] Implement a real offline inference provider (llama.cpp/GGUF).
+- [x] Implement a loopback-only llama.cpp HTTP inference adapter.
+- [x] Connect the Researcher handler to the adapter through local environment configuration.
+- [x] Add automated tests for endpoint restrictions, request/response parsing and server errors.
+- [ ] Run a real GGUF model end-to-end on the Windows desktop.
 - [x] Register visible agents as Core profiles and display real task assignments.
 - [x] Bind assigned, running, waiting and approval states to visible agent movement and labels.
 - [x] Add task board, selected-agent inspector and live Core activity feed.
@@ -30,7 +33,8 @@ Status: Done means committed to this repository; Planned means not implemented o
 - [ ] Add persisted task/event history.
 
 ## AI and model management
-- [ ] Implement llama.cpp adapter and real GGUF inference.
+- [x] Implement llama.cpp HTTP adapter for a locally running GGUF server.
+- [ ] Validate end-to-end GGUF inference on the target Windows PC.
 - [ ] Inspect model metadata, quantization and compatibility.
 - [ ] Implement model routing and shared inference scheduling.
 - [ ] Add resource-aware load/unload and measured concurrency.
