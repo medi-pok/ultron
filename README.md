@@ -7,8 +7,8 @@
 ## Product direction
 
 - Native Windows x64 desktop application.
-- 2D isometric world built with Godot .NET.
-- C# / .NET core for task orchestration and policy enforcement.
+- 2D simulation built with Godot .NET.
+- C# / .NET core for task orchestration and policy contracts.
 - Local inference through llama.cpp and GGUF models.
 - SQLite-backed persistent tasks, events and agent memory (planned).
 - Balanced autonomy with explicit approval boundaries.
@@ -18,12 +18,12 @@
 
 - src/Ultron.Core — engine-independent domain and orchestration logic.
 - src/Ultron.Desktop — Godot .NET simulation client.
-- tests/Ultron.Core.Tests — unit tests for core invariants.
-- config — safe example configuration.
-- docs — architecture, decisions and delivery roadmap.
+- src/Ultron.Inference.LlamaCpp — loopback-only llama.cpp HTTP adapter.
+- tests/Ultron.Core.Tests — Core and inference-adapter tests.
+- docs — architecture, decisions, local inference setup and roadmap.
 - models — local model storage placeholder; model weights are excluded from Git.
 - workspace — local user project workspace placeholder.
-- .circleci — alternate CI configuration for Core validation.
+- .circleci — CI configuration.
 
 ## Quick start
 
@@ -32,29 +32,41 @@ Prerequisites:
 - .NET 10 SDK.
 - Godot 4.8 .NET (Mono) build.
 
-Run core tests:
+Run automated tests:
 
     dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
 
-Open src/Ultron.Desktop/project.godot with the Godot 4.8 .NET editor to inspect the initial world scene.
+Open src/Ultron.Desktop/project.godot with the Godot 4.8 .NET editor to inspect the desktop world.
 
-## Continuous integration
-
-GitHub Actions is configured in .github/workflows/core-ci.yml. The recorded runs on 2026-12-11 failed before a runner was assigned (GitHub reported runner_id 0 and no executed steps); this does not establish a source compilation failure.
-
-A CircleCI alternative is now prepared in .circleci/config.yml. To activate it, the repository owner must connect/enable this GitHub repository in CircleCI. The first CircleCI run will provide the first independent restore/build/test result. Until then, CI is not verified.
+To enable local Researcher inference, start a trusted llama.cpp server on 127.0.0.1 and set ULTRON_LLAMACPP_URL and ULTRON_LLAMACPP_MODEL before launching ULTRON. See [Local Inference Setup](docs/LOCAL-INFERENCE.md).
 
 ## Current status
 
-This is the **project foundation**, not a finished product. The repository currently contains domain types, task lifecycle rules, an in-memory coordinator, a provider-neutral inference interface, a first Godot world-rendering prototype, example configuration, tests and CI configuration.
+Implemented:
+- Core task lifecycle and bounded role-based task execution.
+- Task lifecycle event notifications.
+- Six Core-backed agent profiles in the Godot control room.
+- Task board, agent inspector, live activity feed and task cancellation.
+- Provider-neutral inference contract and a llama.cpp adapter for local OpenAI-compatible chat completions.
+- Loopback-only endpoint validation, cancellation support and adapter tests.
 
-The visible characters are placeholders and their movement is currently decorative. They are not yet connected to real tasks or inference. Real GGUF inference, SQLite persistence, tool execution, approval UI, task-driven navigation, installer and full Windows acceptance testing remain planned.
+Still planned or requiring local validation:
+- Run a real GGUF model end-to-end on the Windows desktop.
+- Model catalog, metadata/quantization inspection and resource-aware loading.
+- SQLite persistence and migrations.
+- Permission-enforcing workspace tools and a complete approval queue.
+- Pathfinding, pause/resume and emergency stop.
+- Windows graphical acceptance testing and release packaging.
 
-See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
+This is an active engineering project, not a finished product. CI headless tests do not replace a Windows GUI acceptance test.
+
+See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md) and [Local Inference Setup](docs/LOCAL-INFERENCE.md).
 
 ## Safety and privacy
 
 - Model weights and local user data are not committed.
+- The first inference adapter only accepts loopback HTTP; do not expose llama.cpp to a network.
+- ULTRON does not launch arbitrary processes or download models.
 - Unrestricted shell execution is disabled by default.
 - External network, software installation and destructive file operations require approval by default.
 - Do not put API keys, credentials or private datasets in this repository.
