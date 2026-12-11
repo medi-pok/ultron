@@ -11,16 +11,32 @@ jobs:
           name: Verify .NET SDK
           command: dotnet --info
       - run:
-          name: Restore Core test dependencies
-          command: dotnet restore tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
-      - run:
-          name: Build and run Core tests
-          command: dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj --configuration Release --no-restore --logger "trx;LogFileName=ultron-core-tests.trx"
+          name: Restore, build and test Core with captured diagnostics
+          command: |
+            mkdir -p artifacts tests/Ultron.Core.Tests/TestResults
+            set +e
+            dotnet restore tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj > artifacts/core-restore.log 2>&1
+            restore_status=$?
+            test_status=$restore_status
+            if [ "$restore_status" -eq 0 ]; then
+              dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj \
+                --configuration Release --no-restore \
+                --logger "trx;LogFileName=ultron-core-tests.trx" \
+                --verbosity normal > artifacts/core-tests.log 2>&1
+              test_status=$?
+            fi
+            printf '%s\n' "$test_status" > artifacts/core-exit-code.txt
+            cat artifacts/core-restore.log
+            if [ -f artifacts/core-tests.log ]; then cat artifacts/core-tests.log; fi
+            exit 0
       - store_test_results:
           path: tests/Ultron.Core.Tests/TestResults
       - store_artifacts:
-          path: tests/Ultron.Core.Tests/TestResults
-          destination: test-results
+          path: artifacts
+          destination: core-diagnostics
+      - run:
+          name: Return Core test result
+          command: exit "$(cat artifacts/core-exit-code.txt)"
 
   desktop-smoke:
     docker:
