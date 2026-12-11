@@ -1,0 +1,82 @@
+using Ultron.Core.Agents;
+using Ultron.Core.Tasks;
+
+namespace Ultron.Core.Services;
+
+/// <summary>
+/// In-memory orchestration foundation. Persistence and model-backed planning
+/// are separate adapters and are not claimed as implemented yet.
+/// </summary>
+public sealed class TaskOrchestrator
+{
+    private readonly Dictionary<string, AgentProfile> _agents = new(StringComparer.Ordinal);
+    private readonly Dictionary<Guid, WorkItem> _tasks = [];
+    private readonly object _sync = new();
+
+    public IReadOnlyCollection<AgentProfile> Agents
+    {
+        get { lock (_sync) return _agents.Values.ToArray(); }
+    }
+
+    public IReadOnlyCollection<WorkItem> Tasks
+    {
+        get { lock (_sync) return _tasks.Values.ToArray(); }
+    }
+
+    public void RegisterAgent(AgentProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (string.IsNullOrWhiteSpace(profile.Id))
+            throw new ArgumentException("Agent ID is required.", nameof(profile));
+
+        lock (_sync)
+        {
+            if (!_agents.TryAdd(profile.Id, profile))
+                throw new InvalidOperationException($"Agent '{profile.Id}' is already registered.");
+        }
+    }
+
+    public WorkItem Submit(string title, string description, string createdBy = "user")
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            throw new ArgumentException("Task title is required.", nameof(title));
+        if (string.IsNullOrWhiteSpace(description))
+            throw new ArgumentException("Task description is required.", nameof(description));
+
+        var item = WorkItem.Create(title, description, createdBy);
+        lock (_sync) _tasks.Add(item.Id, item);
+        return item;
+    }
+
+    public WorkItem Assign(Guid taskId, string agentId)
+    {
+        lock (_sync)
+        {
+            if (!_agents.ContainsKey(agentId))
+                throw new KeyNotFoundException($"Agent '{agentId}' is not registered.");
+            if (!_tasks.TryGetValue(taskId, out var current))
+                throw new KeyNotFoundException($"Task '{taskId}' was not found.");
+
+            var updated = TaskStateMachine.Transition(current, WorkItemStatus.Assigned)
+                with { AssignedAgentId = agentId };
+            _tasks[taskId] = updated;
+            return updated;
+        }
+    }
+
+    public WorkItem Transition(Guid taskId, WorkItemStatus next, string? reason = null)
+    {
+        lock (_sync)
+        {
+            if (!_tasks.TryGetValue(taskId, out var current))
+                throw new KeyNotFoundException($"Task '{taskId}' was not found.");
+
+            var updated = TaskStateMachine.Transition(current, next) with
+            {
+                BlockReason = next == WorkItemStatus.Waiting ? reason : null
+            };
+            _tasks[taskId] = updated;
+            return updated;
+        }
+    }
+}
