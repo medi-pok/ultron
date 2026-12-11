@@ -22,7 +22,40 @@ jobs:
           path: tests/Ultron.Core.Tests/TestResults
           destination: test-results
 
+  desktop-smoke:
+    docker:
+      - image: mcr.microsoft.com/dotnet/sdk:10.0
+    working_directory: ~/ultron
+    steps:
+      - checkout
+      - run:
+          name: Install Godot headless runtime dependencies
+          command: |
+            apt-get update
+            if apt-cache show libasound2t64 >/dev/null 2>&1; then
+              AUDIO_PACKAGE=libasound2t64
+            else
+              AUDIO_PACKAGE=libasound2
+            fi
+            apt-get install --yes --no-install-recommends \
+              ca-certificates curl unzip \
+              libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 \
+              libxrandr2 libxrender1 libxfixes3 libxkbcommon0 libpulse0 \
+              libudev1 "${AUDIO_PACKAGE}"
+            rm -rf /var/lib/apt/lists/*
+      - run:
+          name: Restore complete solution
+          command: dotnet restore ULTRON.sln
+      - run:
+          name: Build and smoke-test Godot desktop
+          command: bash scripts/ci/build-godot-desktop.sh
+          no_output_timeout: 20m
+      - store_artifacts:
+          path: artifacts
+          destination: desktop-validation-logs
+
 workflows:
   core-validation:
     jobs:
       - core-tests
+      - desktop-smoke
