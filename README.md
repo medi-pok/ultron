@@ -23,6 +23,7 @@
 - docs — architecture, decisions and delivery roadmap.
 - models — local model storage placeholder; model weights are excluded from Git.
 - workspace — local user project workspace placeholder.
+- .circleci — alternate CI configuration for Core validation.
 
 ## Quick start
 
@@ -37,9 +38,15 @@ Run core tests:
 
 Open src/Ultron.Desktop/project.godot with the Godot 4.8 .NET editor to inspect the initial world scene.
 
+## Continuous integration
+
+GitHub Actions is configured in .github/workflows/core-ci.yml. The recorded runs on 2026-12-11 failed before a runner was assigned (GitHub reported runner_id 0 and no executed steps); this does not establish a source compilation failure.
+
+A CircleCI alternative is now prepared in .circleci/config.yml. To activate it, the repository owner must connect/enable this GitHub repository in CircleCI. The first CircleCI run will provide the first independent restore/build/test result. Until then, CI is not verified.
+
 ## Current status
 
-This is the **project foundation**, not a finished product. The repository currently contains domain types, task lifecycle rules, an in-memory coordinator, a provider-neutral inference interface, a first Godot world-rendering prototype, example configuration, tests and CI.
+This is the **project foundation**, not a finished product. The repository currently contains domain types, task lifecycle rules, an in-memory coordinator, a provider-neutral inference interface, a first Godot world-rendering prototype, example configuration, tests and CI configuration.
 
 The visible characters are placeholders and their movement is currently decorative. They are not yet connected to real tasks or inference. Real GGUF inference, SQLite persistence, tool execution, approval UI, task-driven navigation, installer and full Windows acceptance testing remain planned.
 
