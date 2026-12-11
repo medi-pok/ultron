@@ -18,8 +18,10 @@ Status: Done means committed to this repository; Planned means not implemented o
 - [x] Bounded asynchronous task execution engine with role-based handlers.
 - [x] Inference-backed handler contract for agent work.
 - [ ] Implement a real offline inference provider (llama.cpp/GGUF).
-- [ ] Bind visible agents to real Core agent and task state.
-- [ ] Implement deterministic navigation and building occupancy.
+- [x] Register visible agents as Core profiles and display real task assignments.
+- [ ] Bind every execution outcome and approval state to the visual agents.
+- [x] Add basic assignment-driven movement toward role workstations.
+- [ ] Add pathfinding, collision avoidance and building occupancy.
 - [ ] Add task board, agent inspector, event feed and system monitor.
 - [ ] Add pause, resume, cancellation and recovery.
 - [ ] Add persisted task/event history.
