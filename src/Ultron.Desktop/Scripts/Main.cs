@@ -27,9 +27,9 @@ public partial class Main : Node2D
     /// Explicitly keeps research work waiting until a real local inference provider
     /// is configured. It never fabricates a result or claims that research occurred.
     /// </summary>
-    private sealed class InferenceUnavailableHandler(string reason) : IAgentTaskHandler
+    private sealed class InferenceUnavailableHandler(AgentRole role, string reason) : IAgentTaskHandler
     {
-        public AgentRole Role => AgentRole.Researcher;
+        public AgentRole Role { get; } = role;
 
         public Task<TaskExecutionResult> ExecuteAsync(
             TaskExecutionContext context,
@@ -42,19 +42,19 @@ public partial class Main : Node2D
         }
     }
 
-    private static IAgentTaskHandler CreateResearcherHandler()
+    private static IReadOnlyList<IAgentTaskHandler> CreateSpecialistHandlers()
     {
         var endpoint = System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_URL");
         if (string.IsNullOrWhiteSpace(endpoint))
         {
-            return new InferenceUnavailableHandler(
-                "No local llama.cpp server is configured. Set ULTRON_LLAMACPP_URL to a loopback address.");
+            return AgentSpecialtyCatalog.All.Select(s => (IAgentTaskHandler)new InferenceUnavailableHandler(
+                s.Role, "No local llama.cpp server is configured. Set ULTRON_LLAMACPP_URL to a loopback address.")).ToArray();
         }
 
         if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var serverUri))
         {
-            return new InferenceUnavailableHandler(
-                "ULTRON_LLAMACPP_URL is not a valid absolute URL.");
+            return AgentSpecialtyCatalog.All.Select(s => (IAgentTaskHandler)new InferenceUnavailableHandler(
+                s.Role, "ULTRON_LLAMACPP_URL is not a valid absolute URL.")).ToArray();
         }
 
         try
@@ -63,12 +63,12 @@ public partial class Main : Node2D
             var provider = new LlamaCppServerProvider(
                 serverUri,
                 string.IsNullOrWhiteSpace(modelId) ? "local-model" : modelId);
-            return new InferenceTaskHandler(AgentRole.Researcher, provider);
+            return AgentSpecialtyCatalog.All.Select(s => (IAgentTaskHandler)new InferenceTaskHandler(s.Role, provider)).ToArray();
         }
         catch (ArgumentException exception)
         {
-            return new InferenceUnavailableHandler(
-                $"Local inference configuration rejected: {exception.Message}");
+            return AgentSpecialtyCatalog.All.Select(s => (IAgentTaskHandler)new InferenceUnavailableHandler(
+                s.Role, $"Local inference configuration rejected: {exception.Message}")).ToArray();
         }
     }
 
@@ -93,7 +93,7 @@ public partial class Main : Node2D
         _executionEngine = new TaskExecutionEngine(
             _orchestrator,
             new AutonomyPolicy(),
-            [CreateResearcherHandler()],
+            CreateSpecialistHandlers(),
             _executionControl);
     }
 
@@ -226,8 +226,9 @@ public partial class Main : Node2D
     private void RegisterAgent(
         string id, string name, AgentRole role, Vector2 home, Vector2 workstation)
     {
+        var specialty = AgentSpecialtyCatalog.Get(role);
         var profile = new AgentProfile(
-            id, name, role, [role.ToString().ToLowerInvariant()], new HashSet<string>());
+            id, name, role, specialty.Skills, new HashSet<string>(StringComparer.Ordinal));
         _orchestrator.RegisterAgent(profile);
         _visuals.Add(new AgentVisual(profile, home, workstation));
     }
