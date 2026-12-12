@@ -49,9 +49,10 @@ Implemented:
 - Task board, agent inspector, live activity feed and task cancellation.
 - Provider-neutral inference contract and a llama.cpp adapter for local OpenAI-compatible chat completions.
 - Loopback-only endpoint validation, cancellation support and adapter tests.
-- CircleCI Windows Server 2022 pipeline #62 passed: full solution restore/build, 24/24 Core tests, Godot 4.8 .NET editor import/build and headless scene startup. Logs and the TRX test report are stored as CircleCI artifacts.
+- Historical CircleCI Windows Server 2022 pipeline #62 passed: full solution restore/build, 24/24 Core tests, Godot 4.8 .NET editor import/build and headless scene startup. This is a recorded past result, not a claim that the current commit has passed Windows validation.
 
-Still planned or requiring local validation:
+Still planned or requiring validation:
+- Re-run full Windows validation on the current development commit. The ChatGPT execution container cannot provide a Windows host or KVM; GitHub hosted Windows runs are manual to avoid unexpected private-repository charges, CircleCI Windows capacity is currently unavailable due credits, and GitLab SaaS Windows is gated by account identity verification.
 - Run a real GGUF model end-to-end on the Windows desktop.
 - Model catalog, metadata/quantization inspection and resource-aware loading.
 - SQLite persistence and migrations.
@@ -59,7 +60,7 @@ Still planned or requiring local validation:
 - Pathfinding, collision avoidance and building occupancy.
 - Windows graphical rendering acceptance testing and release packaging.
 
-This is an active engineering project, not a finished product. The Windows headless smoke test verifies startup, not visible GUI rendering; Windows GUI acceptance testing remains outstanding.
+This is an active engineering project, not a finished product. A Windows headless smoke test verifies startup, not visible GUI rendering; Windows GUI acceptance testing remains outstanding.
 
 See [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md) and [Local Inference Setup](docs/LOCAL-INFERENCE.md).
 
