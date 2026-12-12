@@ -81,12 +81,28 @@ try {
     $projectPath = Join-Path $repoRoot 'src/Ultron.Desktop'
     $editorLog = Join-Path $artifactDirectory 'godot-editor-build.log'
     $runtimeLog = Join-Path $artifactDirectory 'godot-headless-smoke.log'
+
+    # Godot's editor loads the Debug assembly for editor/runtime script discovery.
+    # The earlier solution build only guaranteed Release output, which can leave
+    # the editor unable to resolve res://Scripts/Main.cs even when compilation passed.
+    Invoke-CheckedCommand -Label 'Build Godot desktop project (Debug assembly)' -Executable $dotnet -Arguments @(
+        'build', (Join-Path $projectPath 'Ultron.Desktop.csproj'),
+        '--configuration', 'Debug', '--no-restore'
+    )
+
     Invoke-CheckedCommand -Label 'Import Godot project and build C# solution' -Executable $godot -Arguments @(
         '--headless', '--editor', '--path', $projectPath, '--build-solutions', '--quit', '--log-file', $editorLog
     )
+    if (Select-String -Path $editorLog -Pattern 'ERROR:|SCRIPT ERROR:' -Quiet) {
+        throw "Godot editor import reported script or resource errors. See $editorLog."
+    }
+
     Invoke-CheckedCommand -Label 'Start Godot desktop scene headlessly' -Executable $godot -Arguments @(
         '--headless', '--audio-driver', 'Dummy', '--path', $projectPath, '--quit-after', '120', '--log-file', $runtimeLog
     )
+    if (Select-String -Path $runtimeLog -Pattern 'ERROR:|SCRIPT ERROR:' -Quiet) {
+        throw "Godot headless startup reported script or resource errors. See $runtimeLog."
+    }
 
     Write-Host 'Launching the actual desktop scene and validating rendered window content.'
     $guiLog = Join-Path $artifactDirectory 'godot-gui-smoke.log'
