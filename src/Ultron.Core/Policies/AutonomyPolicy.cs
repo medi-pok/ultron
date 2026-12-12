@@ -11,5 +11,6 @@ public sealed record AutonomyPolicy
     public bool AllowUnrestrictedShell { get; init; } = false;
     public int MaxRetriesPerTask { get; init; } = 2;
     public int MaxDelegationDepth { get; init; } = 3;
+    public int MaxDelegatedTasksPerTask { get; init; } = 5;
     public int MaxActiveTasks { get; init; } = 2;
 }
