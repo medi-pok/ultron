@@ -1,9 +1,8 @@
 name: Windows validation (self-hosted, free)
 
+# Manual only. No self-hosted runner is currently registered, so do not leave
+# push-triggered jobs queued indefinitely.
 on:
-  push:
-    branches:
-      - circleci-project-setup
   workflow_dispatch:
 
 permissions:
