@@ -59,10 +59,7 @@ public sealed class DirectorDelegationServiceTests
     public async Task PlannerRejectsPlansThatExceedPolicyLimit()
     {
         var planner = new InferenceDirectorTaskPlanner(new FakeInferenceProvider(
-            """{"tasks":[
-              {"agentId":"researcher","title":"A","description":"A"},
-              {"agentId":"engineer","title":"B","description":"B"}
-            ]}"""));
+            """{"tasks":[{"agentId":"researcher","title":"A","description":"A"},{"agentId":"engineer","title":"B","description":"B"}]}"""));
         var orchestrator = CreateAgents();
         var task = orchestrator.Submit("Goal", "Description.");
         var policy = new AutonomyPolicy { MaxDelegatedTasksPerTask = 1 };
