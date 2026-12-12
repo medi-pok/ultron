@@ -1,6 +1,16 @@
 name: Windows validation
 
 on:
+  push:
+    branches:
+      - circleci-project-setup
+    paths:
+      - '.github/workflows/windows-validation.yml'
+      - 'scripts/ci/**'
+      - '**/*.sln'
+      - '**/*.csproj'
+      - 'src/**'
+      - 'tests/**'
   workflow_dispatch:
     inputs:
       runner:
