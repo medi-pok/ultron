@@ -16,7 +16,7 @@ Before running, review the script. It downloads the pinned .NET 10.0.100 SDK ins
 
 ## Run through GitHub Actions
 
-The **Windows validation** workflow is manual. It offers:
+The **Windows validation** workflow is manual. GitHub only exposes `workflow_dispatch` after that workflow file is present on the repository's default branch. It is currently on the development branch only, because the ULTRON pull request remains draft and has not been merged. Until it is approved and merged, use the local PowerShell command above; do not merge solely to unlock the workflow. It offers:
 - **github-hosted**: uses a GitHub-hosted Windows runner and consumes the repository's included Actions minutes, if available.
 - **self-hosted**: uses a Windows runner registered to this private repository with labels `self-hosted`, `Windows`, `X64`, and `ultron-validation`.
 
