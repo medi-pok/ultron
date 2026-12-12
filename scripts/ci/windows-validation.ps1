@@ -174,12 +174,15 @@ public static class UltronWindowCapture
                 }
             }
 
-            if ($sampledColors.Count -lt 25) {
-                throw "ULTRON window appears blank or unrendered: only $($sampledColors.Count) sampled colors were found."
-            }
-
+            # Preserve the actual capture even when the visual assertion fails. This lets
+            # the artifact show whether the window is blank, occluded, or rendered incorrectly.
             $bitmap.Save($screenshotPath, [System.Drawing.Imaging.ImageFormat]::Png)
-            Write-Host "Captured ULTRON window (${windowWidth}x${windowHeight}) with $($sampledColors.Count) distinct sampled colors."
+            Write-Host "Captured ULTRON window (${windowWidth}x${windowHeight}) at ($($windowRect.Left), $($windowRect.Top)); sampled $($sampledColors.Count) distinct colors."
+            Write-Host "Diagnostic screenshot saved to: $screenshotPath"
+
+            if ($sampledColors.Count -lt 25) {
+                throw "ULTRON window appears blank or unrendered: only $($sampledColors.Count) sampled colors were found. Diagnostic screenshot was preserved."
+            }
         }
         finally {
             $graphics.Dispose()
