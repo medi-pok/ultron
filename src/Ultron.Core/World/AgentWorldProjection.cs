@@ -62,7 +62,8 @@ public sealed class AgentWorldProjection : IDisposable
     private void RebuildSnapshot()
     {
         var tasks = _orchestrator.Tasks
-            .OrderByDescending(task => task.CreatedAt)
+            .OrderByDescending(task => IsActive(task.Status))
+            .ThenByDescending(task => task.CreatedAt)
             .ToArray();
         var next = new Dictionary<string, AgentWorldState>(StringComparer.Ordinal);
 
@@ -87,6 +88,10 @@ public sealed class AgentWorldProjection : IDisposable
 
         StateChanged?.Invoke(snapshot);
     }
+
+    private static bool IsActive(WorkItemStatus status) =>
+        status is WorkItemStatus.Assigned or WorkItemStatus.Running
+            or WorkItemStatus.Waiting or WorkItemStatus.NeedsApproval;
 
     private static AgentWorldState Map(string agentId, string name, WorkItem task)
     {
