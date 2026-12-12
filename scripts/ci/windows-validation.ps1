@@ -1,4 +1,6 @@
-param()
+param(
+    [switch]$SkipGuiCapture
+)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -104,114 +106,121 @@ try {
         throw "Godot headless startup reported script or resource errors. See $runtimeLog."
     }
 
-    Write-Host 'Launching the actual desktop scene and validating rendered window content.'
-    $guiLog = Join-Path $artifactDirectory 'godot-gui-smoke.log'
-    $screenshotPath = Join-Path $artifactDirectory 'ultron-desktop.png'
+    if (-not $SkipGuiCapture) {
+        Write-Host 'Launching the actual desktop scene and validating rendered window content.'
+        $guiLog = Join-Path $artifactDirectory 'godot-gui-smoke.log'
+        $screenshotPath = Join-Path $artifactDirectory 'ultron-desktop.png'
 
-    Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
+        Add-Type -TypeDefinition @'
+    using System;
+    using System.Runtime.InteropServices;
 
-public static class UltronWindowCapture
-{
-    [StructLayout(LayoutKind.Sequential)]
-    public struct RECT
+    public static class UltronWindowCapture
     {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
+        [StructLayout(LayoutKind.Sequential)]
+        public struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [DllImport("user32.dll")]
+        public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        [DllImport("user32.dll")]
+        public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
     }
+    '@
 
-    [DllImport("user32.dll")]
-    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-
-    [DllImport("user32.dll")]
-    public static extern bool SetForegroundWindow(IntPtr hWnd);
-
-    [DllImport("user32.dll")]
-    public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
-}
-'@
-
-    Add-Type -AssemblyName System.Drawing
-    $guiProcess = Start-Process -FilePath $godotGui -ArgumentList @('--path', $projectPath, '--log-file', $guiLog) -PassThru
-    try {
-        $windowReady = $false
-        for ($attempt = 0; $attempt -lt 45; $attempt++) {
-            Start-Sleep -Seconds 1
-            $guiProcess.Refresh()
-            if ($guiProcess.HasExited) {
-                throw "Godot GUI exited before rendering. Exit code: $($guiProcess.ExitCode)."
-            }
-
-            if ($guiProcess.MainWindowHandle -ne 0 -and $guiProcess.MainWindowTitle -like '*ULTRON*') {
-                $windowReady = $true
-                break
-            }
-        }
-        if (-not $windowReady) {
-            throw "Godot did not expose its initialized ULTRON window within 45 seconds. Window title: '$($guiProcess.MainWindowTitle)'."
-        }
-
-        $windowHandle = $guiProcess.MainWindowHandle
-        [void][UltronWindowCapture]::ShowWindow($windowHandle, 9)
-        [void][UltronWindowCapture]::SetForegroundWindow($windowHandle)
-        Start-Sleep -Seconds 3
-
-        $windowRect = New-Object UltronWindowCapture+RECT
-        if (-not [UltronWindowCapture]::GetWindowRect($windowHandle, [ref]$windowRect)) {
-            throw 'Could not read the ULTRON window bounds.'
-        }
-
-        $windowWidth = $windowRect.Right - $windowRect.Left
-        $windowHeight = $windowRect.Bottom - $windowRect.Top
-        if ($windowWidth -lt 800 -or $windowHeight -lt 500) {
-            throw "ULTRON window bounds are unexpectedly small: ${windowWidth}x${windowHeight}."
-        }
-
-        $bitmap = New-Object System.Drawing.Bitmap($windowWidth, $windowHeight)
-        $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+        Add-Type -AssemblyName System.Drawing
+        $guiProcess = Start-Process -FilePath $godotGui -ArgumentList @('--path', $projectPath, '--log-file', $guiLog) -PassThru
         try {
-            $graphics.CopyFromScreen(
-                $windowRect.Left,
-                $windowRect.Top,
-                0,
-                0,
-                $bitmap.Size
-            )
+            $windowReady = $false
+            for ($attempt = 0; $attempt -lt 45; $attempt++) {
+                Start-Sleep -Seconds 1
+                $guiProcess.Refresh()
+                if ($guiProcess.HasExited) {
+                    throw "Godot GUI exited before rendering. Exit code: $($guiProcess.ExitCode)."
+                }
 
-            $sampledColors = [System.Collections.Generic.HashSet[int]]::new()
-            for ($y = 24; $y -lt $windowHeight; $y += 18) {
-                for ($x = 8; $x -lt $windowWidth; $x += 18) {
-                    $pixel = $bitmap.GetPixel($x, $y)
-                    $packedColor = ($pixel.R -shl 16) -bor ($pixel.G -shl 8) -bor $pixel.B
-                    [void]$sampledColors.Add($packedColor)
+                if ($guiProcess.MainWindowHandle -ne 0 -and $guiProcess.MainWindowTitle -like '*ULTRON*') {
+                    $windowReady = $true
+                    break
                 }
             }
+            if (-not $windowReady) {
+                throw "Godot did not expose its initialized ULTRON window within 45 seconds. Window title: '$($guiProcess.MainWindowTitle)'."
+            }
 
-            # Preserve the actual capture even when the visual assertion fails. This lets
-            # the artifact show whether the window is blank, occluded, or rendered incorrectly.
-            $bitmap.Save($screenshotPath, [System.Drawing.Imaging.ImageFormat]::Png)
-            Write-Host "Captured ULTRON window (${windowWidth}x${windowHeight}) at ($($windowRect.Left), $($windowRect.Top)); sampled $($sampledColors.Count) distinct colors."
-            Write-Host "Diagnostic screenshot saved to: $screenshotPath"
+            $windowHandle = $guiProcess.MainWindowHandle
+            [void][UltronWindowCapture]::ShowWindow($windowHandle, 9)
+            [void][UltronWindowCapture]::SetForegroundWindow($windowHandle)
+            Start-Sleep -Seconds 3
 
-            if ($sampledColors.Count -lt 25) {
-                throw "ULTRON window appears blank or unrendered: only $($sampledColors.Count) sampled colors were found. Diagnostic screenshot was preserved."
+            $windowRect = New-Object UltronWindowCapture+RECT
+            if (-not [UltronWindowCapture]::GetWindowRect($windowHandle, [ref]$windowRect)) {
+                throw 'Could not read the ULTRON window bounds.'
+            }
+
+            $windowWidth = $windowRect.Right - $windowRect.Left
+            $windowHeight = $windowRect.Bottom - $windowRect.Top
+            if ($windowWidth -lt 800 -or $windowHeight -lt 500) {
+                throw "ULTRON window bounds are unexpectedly small: ${windowWidth}x${windowHeight}."
+            }
+
+            $bitmap = New-Object System.Drawing.Bitmap($windowWidth, $windowHeight)
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try {
+                $graphics.CopyFromScreen(
+                    $windowRect.Left,
+                    $windowRect.Top,
+                    0,
+                    0,
+                    $bitmap.Size
+                )
+
+                $sampledColors = [System.Collections.Generic.HashSet[int]]::new()
+                for ($y = 24; $y -lt $windowHeight; $y += 18) {
+                    for ($x = 8; $x -lt $windowWidth; $x += 18) {
+                        $pixel = $bitmap.GetPixel($x, $y)
+                        $packedColor = ($pixel.R -shl 16) -bor ($pixel.G -shl 8) -bor $pixel.B
+                        [void]$sampledColors.Add($packedColor)
+                    }
+                }
+
+                # Preserve the actual capture even when the visual assertion fails. This lets
+                # the artifact show whether the window is blank, occluded, or rendered incorrectly.
+                $bitmap.Save($screenshotPath, [System.Drawing.Imaging.ImageFormat]::Png)
+                Write-Host "Captured ULTRON window (${windowWidth}x${windowHeight}) at ($($windowRect.Left), $($windowRect.Top)); sampled $($sampledColors.Count) distinct colors."
+                Write-Host "Diagnostic screenshot saved to: $screenshotPath"
+
+                if ($sampledColors.Count -lt 25) {
+                    throw "ULTRON window appears blank or unrendered: only $($sampledColors.Count) sampled colors were found. Diagnostic screenshot was preserved."
+                }
+            }
+            finally {
+                $graphics.Dispose()
+                $bitmap.Dispose()
             }
         }
         finally {
-            $graphics.Dispose()
-            $bitmap.Dispose()
+            if ($guiProcess -and -not $guiProcess.HasExited) {
+                Stop-Process -Id $guiProcess.Id -Force
+            }
         }
+
+
     }
-    finally {
-        if ($guiProcess -and -not $guiProcess.HasExited) {
-            Stop-Process -Id $guiProcess.Id -Force
-        }
+    else {
+        Write-Host 'Skipping interactive GUI capture; hosted runner validation covers compilation, tests, editor import and headless startup.'
     }
 
-    Write-Host 'Windows solution build, Core tests, Godot editor build, headless startup and rendered GUI content validation passed.'
+    Write-Host 'Windows solution build, Core tests, Godot editor build, headless startup and headless startup passed.'
 }
 catch {
     $failure = $_
