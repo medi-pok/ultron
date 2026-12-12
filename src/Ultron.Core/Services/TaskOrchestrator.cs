@@ -59,14 +59,36 @@ public sealed class TaskOrchestrator
                 : throw new KeyNotFoundException($"Task '{taskId}' was not found.");
     }
 
-    public WorkItem Submit(string title, string description, string createdBy = "user")
+    public WorkItem Submit(
+        string title,
+        string description,
+        string createdBy = "user",
+        Guid? parentTaskId = null,
+        int delegationDepth = 0)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new ArgumentException("Task title is required.", nameof(title));
         if (string.IsNullOrWhiteSpace(description))
             throw new ArgumentException("Task description is required.", nameof(description));
 
-        var item = WorkItem.Create(title, description, createdBy);
+        if (delegationDepth < 0)
+            throw new ArgumentOutOfRangeException(nameof(delegationDepth));
+        if (parentTaskId is null && delegationDepth != 0)
+            throw new ArgumentException("Root tasks must have delegation depth zero.", nameof(delegationDepth));
+        if (parentTaskId is not null)
+        {
+            lock (_sync)
+            {
+                if (!_tasks.ContainsKey(parentTaskId.Value))
+                    throw new KeyNotFoundException($"Parent task '{parentTaskId}' was not found.");
+            }
+        }
+
+        var item = WorkItem.Create(title, description, createdBy) with
+        {
+            ParentTaskId = parentTaskId,
+            DelegationDepth = delegationDepth
+        };
         lock (_sync) _tasks.Add(item.Id, item);
         TaskChanged?.Invoke(item);
         return item;
