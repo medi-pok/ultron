@@ -11,7 +11,8 @@ permissions:
 
 jobs:
   core-tests:
-    # Core is platform-independent; keep its fast Linux validation.
+    # Platform-independent core checks run on Linux. Windows GUI validation
+    # is a separate manual workflow so it can use an interactive Windows runner.
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -24,22 +25,3 @@ jobs:
         run: dotnet restore tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
       - name: Test
         run: dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj --configuration Release --no-restore
-
-  windows-validation:
-    # Real hosted Windows VM: validates the Windows build and visible desktop rendering.
-    runs-on: windows-latest
-    timeout-minutes: 35
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Run Windows build, tests and GUI smoke validation
-        shell: powershell
-        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/ci/windows-validation.ps1
-      - name: Upload Windows diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ultron-windows-validation
-          path: artifacts/
-          if-no-files-found: warn
-          retention-days: 7
