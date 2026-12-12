@@ -88,41 +88,103 @@ try {
         '--headless', '--audio-driver', 'Dummy', '--path', $projectPath, '--quit-after', '120', '--log-file', $runtimeLog
     )
 
-    Write-Host 'Launching the actual desktop scene on the Windows GUI executor.'
+    Write-Host 'Launching the actual desktop scene and validating rendered window content.'
     $guiLog = Join-Path $artifactDirectory 'godot-gui-smoke.log'
     $screenshotPath = Join-Path $artifactDirectory 'ultron-desktop.png'
+
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class UltronWindowCapture
+{
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+}
+'@
+
+    Add-Type -AssemblyName System.Drawing
     $guiProcess = Start-Process -FilePath $godotGui -ArgumentList @('--path', $projectPath, '--log-file', $guiLog) -PassThru
     try {
         $windowReady = $false
-        for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        for ($attempt = 0; $attempt -lt 45; $attempt++) {
             Start-Sleep -Seconds 1
             $guiProcess.Refresh()
             if ($guiProcess.HasExited) {
-                throw "Godot GUI exited before a window appeared. Exit code: $($guiProcess.ExitCode)."
+                throw "Godot GUI exited before rendering. Exit code: $($guiProcess.ExitCode)."
             }
-            if ($guiProcess.MainWindowHandle -ne 0) {
+
+            if ($guiProcess.MainWindowHandle -ne 0 -and $guiProcess.MainWindowTitle -like '*ULTRON*') {
                 $windowReady = $true
                 break
             }
         }
         if (-not $windowReady) {
-            throw 'Godot GUI did not expose a desktop window within 30 seconds.'
+            throw "Godot did not expose its initialized ULTRON window within 45 seconds. Window title: '$($guiProcess.MainWindowTitle)'."
         }
 
-        Add-Type -AssemblyName System.Windows.Forms
-        Add-Type -AssemblyName System.Drawing
-        $screenBounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-        $bitmap = New-Object System.Drawing.Bitmap($screenBounds.Width, $screenBounds.Height)
+        $windowHandle = $guiProcess.MainWindowHandle
+        [void][UltronWindowCapture]::ShowWindow($windowHandle, 9)
+        [void][UltronWindowCapture]::SetForegroundWindow($windowHandle)
+        Start-Sleep -Seconds 3
+
+        $windowRect = New-Object UltronWindowCapture+RECT
+        if (-not [UltronWindowCapture]::GetWindowRect($windowHandle, [ref]$windowRect)) {
+            throw 'Could not read the ULTRON window bounds.'
+        }
+
+        $windowWidth = $windowRect.Right - $windowRect.Left
+        $windowHeight = $windowRect.Bottom - $windowRect.Top
+        if ($windowWidth -lt 800 -or $windowHeight -lt 500) {
+            throw "ULTRON window bounds are unexpectedly small: ${windowWidth}x${windowHeight}."
+        }
+
+        $bitmap = New-Object System.Drawing.Bitmap($windowWidth, $windowHeight)
         $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
         try {
-            $graphics.CopyFromScreen($screenBounds.X, $screenBounds.Y, 0, 0, $screenBounds.Size)
+            $graphics.CopyFromScreen(
+                $windowRect.Left,
+                $windowRect.Top,
+                0,
+                0,
+                $bitmap.Size
+            )
+
+            $sampledColors = [System.Collections.Generic.HashSet[int]]::new()
+            for ($y = 24; $y -lt $windowHeight; $y += 18) {
+                for ($x = 8; $x -lt $windowWidth; $x += 18) {
+                    $pixel = $bitmap.GetPixel($x, $y)
+                    $packedColor = ($pixel.R -shl 16) -bor ($pixel.G -shl 8) -bor $pixel.B
+                    [void]$sampledColors.Add($packedColor)
+                }
+            }
+
+            if ($sampledColors.Count -lt 25) {
+                throw "ULTRON window appears blank or unrendered: only $($sampledColors.Count) sampled colors were found."
+            }
+
             $bitmap.Save($screenshotPath, [System.Drawing.Imaging.ImageFormat]::Png)
+            Write-Host "Captured ULTRON window (${windowWidth}x${windowHeight}) with $($sampledColors.Count) distinct sampled colors."
         }
         finally {
             $graphics.Dispose()
             $bitmap.Dispose()
         }
-        Write-Host "Captured Windows desktop screenshot: $screenshotPath"
     }
     finally {
         if ($guiProcess -and -not $guiProcess.HasExited) {
@@ -130,7 +192,7 @@ try {
         }
     }
 
-    Write-Host 'Windows solution build, Core tests, Godot editor build, headless startup and GUI screenshot passed.'
+    Write-Host 'Windows solution build, Core tests, Godot editor build, headless startup and rendered GUI content validation passed.'
 }
 catch {
     $failure = $_
