@@ -30,7 +30,7 @@ jobs:
                 --verbosity normal > artifacts/core-tests.log 2>&1
               test_status=$?
             fi
-            printf '%s\\n' "$test_status" > artifacts/core-exit-code.txt
+            printf '%s\n' "$test_status" > artifacts/core-exit-code.txt
             cat artifacts/core-restore.log
             if [ -f artifacts/core-tests.log ]; then cat artifacts/core-tests.log; fi
             exit 0
@@ -81,7 +81,7 @@ jobs:
               status=$?
               cat artifacts/desktop-build-smoke.log
             fi
-            printf '%s\\n' "$status" > artifacts/desktop-exit-code.txt
+            printf '%s\n' "$status" > artifacts/desktop-exit-code.txt
             exit 0
       - when:
           condition: always
@@ -98,7 +98,7 @@ jobs:
       image: windows-server-2022-gui:current
       shell: powershell.exe -ExecutionPolicy Bypass
     resource_class: windows.large
-    working_directory: 'C:\\Users\\circleci\\project'
+    working_directory: 'C:\Users\circleci\project'
     steps:
       - checkout
       - run:
