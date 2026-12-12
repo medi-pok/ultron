@@ -52,8 +52,9 @@ public sealed class AgentDelegationCoordinator
             throw new InvalidOperationException("The delegation plan exceeds MaxDelegatedTasksPerTask.");
 
         var parent = _orchestrator.GetTask(directorTaskId);
-        if (parent.Status != WorkItemStatus.Assigned || string.IsNullOrWhiteSpace(parent.AssignedAgentId))
-            throw new InvalidOperationException("The Director task must be assigned before delegation.");
+        if (parent.Status is not (WorkItemStatus.Assigned or WorkItemStatus.Running)
+            || string.IsNullOrWhiteSpace(parent.AssignedAgentId))
+            throw new InvalidOperationException("The Director task must be assigned or running before delegation.");
         if (_orchestrator.GetAgent(parent.AssignedAgentId).Role != AgentRole.Director)
             throw new InvalidOperationException("Only a Director-assigned task can create specialist work.");
         if (parent.DelegationDepth >= _policy.MaxDelegationDepth)
@@ -75,7 +76,9 @@ public sealed class AgentDelegationCoordinator
             return (Assignment: assignment, Agent: agent);
         }).ToArray();
 
-        var runningParent = _orchestrator.Transition(directorTaskId, WorkItemStatus.Running);
+        var runningParent = parent.Status == WorkItemStatus.Running
+            ? parent
+            : _orchestrator.Transition(directorTaskId, WorkItemStatus.Running);
         var childTasks = new List<WorkItem>(validated.Length);
         foreach (var item in validated)
         {
