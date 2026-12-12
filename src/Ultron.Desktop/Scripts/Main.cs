@@ -42,39 +42,41 @@ public partial class Main : Node2D
         }
     }
 
-    private static IReadOnlyList<IAgentTaskHandler> CreateSpecialistHandlers()
+    private static IInferenceProvider? CreateInferenceProvider()
     {
         var endpoint = System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_URL");
-        if (string.IsNullOrWhiteSpace(endpoint))
-        {
-            return AgentSpecialtyCatalog.All.Select(s => (IAgentTaskHandler)new InferenceUnavailableHandler(
-                s.Role, "No local llama.cpp server is configured. Set ULTRON_LLAMACPP_URL to a loopback address.")).ToArray();
-        }
-
-        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var serverUri))
-        {
-            return AgentSpecialtyCatalog.All.Select(s => (IAgentTaskHandler)new InferenceUnavailableHandler(
-                s.Role, "ULTRON_LLAMACPP_URL is not a valid absolute URL.")).ToArray();
-        }
+        if (string.IsNullOrWhiteSpace(endpoint)
+            || !Uri.TryCreate(endpoint, UriKind.Absolute, out var serverUri))
+            return null;
 
         try
         {
             var modelId = System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_MODEL");
-            var provider = new LlamaCppServerProvider(
+            return new LlamaCppServerProvider(
                 serverUri,
                 string.IsNullOrWhiteSpace(modelId) ? "local-model" : modelId);
-            return AgentSpecialtyCatalog.All.Select(s => (IAgentTaskHandler)new InferenceTaskHandler(s.Role, provider)).ToArray();
         }
-        catch (ArgumentException exception)
+        catch (ArgumentException)
         {
-            return AgentSpecialtyCatalog.All.Select(s => (IAgentTaskHandler)new InferenceUnavailableHandler(
-                s.Role, $"Local inference configuration rejected: {exception.Message}")).ToArray();
+            return null;
         }
+    }
+
+    private static IReadOnlyList<IAgentTaskHandler> CreateSpecialistHandlers(IInferenceProvider? provider)
+    {
+        return AgentSpecialtyCatalog.All.Select(specialty =>
+            provider is null
+                ? (IAgentTaskHandler)new InferenceUnavailableHandler(
+                    specialty.Role,
+                    "No valid local llama.cpp server is configured. Set ULTRON_LLAMACPP_URL to a loopback address.")
+                : new InferenceTaskHandler(specialty.Role, provider)).ToArray();
     }
 
     private readonly TaskOrchestrator _orchestrator = new();
     private readonly ExecutionControl _executionControl = new();
     private readonly TaskExecutionEngine _executionEngine;
+    private readonly AgentDelegationCoordinator _delegationCoordinator;
+    private readonly DirectorDelegationService? _directorDelegationService;
     private readonly List<AgentVisual> _visuals = [];
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _taskCancellations = new();
     private readonly ConcurrentQueue<string> _pendingActivity = new();
@@ -90,11 +92,23 @@ public partial class Main : Node2D
 
     public Main()
     {
+        var policy = new AutonomyPolicy();
+        var inferenceProvider = CreateInferenceProvider();
         _executionEngine = new TaskExecutionEngine(
             _orchestrator,
-            new AutonomyPolicy(),
-            CreateSpecialistHandlers(),
+            policy,
+            CreateSpecialistHandlers(inferenceProvider),
             _executionControl);
+        _delegationCoordinator = new AgentDelegationCoordinator(
+            _orchestrator, _executionEngine, policy);
+        if (inferenceProvider is not null)
+        {
+            _directorDelegationService = new DirectorDelegationService(
+                new InferenceDirectorTaskPlanner(inferenceProvider),
+                _delegationCoordinator,
+                _orchestrator,
+                policy);
+        }
     }
 
     public override void _Ready()
@@ -112,7 +126,7 @@ public partial class Main : Node2D
 
         AddActivity("Control room initialized. Six Core-backed agents are online.");
         AddActivity(string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_URL"))
-            ? "Researcher is waiting: configure a local llama.cpp server to enable offline inference."
+            ? "Director and specialists are waiting: configure a local llama.cpp server to enable offline planning."
             : "Local llama.cpp endpoint configured. The first task will verify that the server is reachable.");
         QueueRedraw();
     }
@@ -198,7 +212,7 @@ public partial class Main : Node2D
             "LIVE CORE STATE  •  TASK EVENTS  •  BOUNDED EXECUTION",
             HorizontalAlignment.Left, -1, 12, new Color("#94a3b8"));
 
-        DrawButton(_createTaskButton, "#075985", "#38bdf8", "＋  CREATE RESEARCH TASK");
+        DrawButton(_createTaskButton, "#075985", "#38bdf8", "＋  DIRECTOR: PLAN TASK");
         DrawButton(_cancelTaskButton, "#7f1d1d", "#f87171", "CANCEL LATEST TASK");
         DrawButton(_dispatchButton, "#334155", "#94a3b8",
             _executionControl.IsPaused ? "RESUME DISPATCH" : "PAUSE DISPATCH");
@@ -243,16 +257,47 @@ public partial class Main : Node2D
 
         _taskNumber++;
         var task = _orchestrator.Submit(
-            $"Research task {_taskNumber}",
-            "Prepare a concise inventory of the local ULTRON project structure. " +
-            "No external network, shell, or file changes are authorized by this task.",
+            $"ULTRON project task {_taskNumber}",
+            "Create a concise, evidence-bounded plan to improve the current ULTRON project. " +
+            "Use only the context supplied in this task and the specialist role descriptions. " +
+            "Do not claim repository/file access, browsing, shell use, tests or code changes. " +
+            "Break the goal into independent research, engineering and/or analysis tasks as appropriate.",
             "operator");
-        _orchestrator.Assign(task.Id, "researcher");
+        _orchestrator.Assign(task.Id, "director");
 
         var cancellation = new CancellationTokenSource();
         _taskCancellations[task.Id] = cancellation;
         AddActivity($"Execution requested for {task.Title}.");
-        _ = Task.Run(() => ExecuteTaskSafelyAsync(task.Id, cancellation.Token));
+        _ = Task.Run(() => ExecuteDirectorTaskSafelyAsync(task.Id, cancellation.Token));
+    }
+
+    private async Task ExecuteDirectorTaskSafelyAsync(Guid taskId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (_directorDelegationService is null)
+            {
+                _orchestrator.Transition(
+                    taskId,
+                    WorkItemStatus.Waiting,
+                    "No valid local llama.cpp server is configured. Director planning has not run.");
+                _pendingActivity.Enqueue("Director waiting: configure a local inference server before delegation.");
+                return;
+            }
+
+            var result = await _directorDelegationService.ExecuteAsync(taskId, cancellationToken)
+                .ConfigureAwait(false);
+            _pendingActivity.Enqueue($"Director result: {result.Summary}");
+        }
+        catch (Exception exception)
+        {
+            _pendingActivity.Enqueue($"Director execution could not start: {exception.Message}");
+        }
+        finally
+        {
+            if (_taskCancellations.TryRemove(taskId, out var cancellation))
+                cancellation.Dispose();
+        }
     }
 
     private async Task ExecuteTaskSafelyAsync(Guid taskId, CancellationToken cancellationToken)
@@ -331,6 +376,7 @@ public partial class Main : Node2D
     public override void _ExitTree()
     {
         _executionControl.EmergencyStop();
+        _orchestrator.TaskChanged -= OnTaskChanged;
         _executionControl.Dispose();
     }
 
