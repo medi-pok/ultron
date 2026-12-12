@@ -39,7 +39,7 @@ public sealed class DirectorDelegationServiceTests
         Assert.Equal(2, result.SpecialistTasks.Count);
         Assert.Equal(WorkItemStatus.Succeeded, result.InspectorTask?.Status);
         Assert.Equal("director", provider.LastRequest?.AgentId);
-        Assert.Contains("Inspector review", result.ParentTask.ResultSummary);
+        Assert.Contains("Inspector review", result.ParentTask.ResultSummary!);
     }
 
     [Fact]
