@@ -1,26 +1,29 @@
 # ULTRON Agent Workforce Skill
 
-## Roles
-- Director: planning, decomposition, coordination and progress reporting.
-- Researcher: technical research and source evaluation from supplied evidence.
+## Workflow
+1. A Director receives a parent task and uses the configured inference provider to create a strict JSON plan.
+2. The planner may select only registered specialist IDs and may not select Director or Inspector.
+3. The coordinator validates the plan, policy limits, agent roles and parent task state before creating child tasks.
+4. Specialist tasks run through TaskExecutionEngine, which enforces MaxActiveTasks, pause/resume and emergency-stop cancellation.
+5. If any specialist fails, waits, needs approval or is cancelled, the parent reflects that blocker and Inspector review is skipped.
+6. If all specialists succeed, an Inspector task receives their summaries and performs a reasoning-only review.
+7. The parent succeeds only after Inspector succeeds.
+
+## Specialist responsibilities
+- Director: planning, decomposition, coordination.
+- Researcher: source evaluation and technical research from supplied evidence.
 - Engineer: C#, Godot, architecture and debugging.
-- Analyst: data, metrics and trade-off analysis.
-- Inspector: code quality, security and regression review.
+- Analyst: metrics, data and trade-offs.
+- Inspector: quality, security and consistency review.
 - Archivist: documentation and decision records.
 
-## Operating rules
-1. Route work by task intent; do not broadcast every task to every specialist.
-2. Keep assignment, concurrency, cancellation and lifecycle under the Core execution engine.
-3. Treat model outputs as proposals; use Inspector for consequential review.
-4. Specialists must not bypass workspace limits, approvals, emergency stop or tool allowlists.
-5. Reasoning-only agents must not claim file access, browsing, tool use, edits or tests they did not perform.
-6. If local inference is unavailable, report Waiting rather than simulated success.
-7. Structure hand-offs with goal, evidence, expected output, constraints, dependencies and acceptance checks.
-8. Enforce delegation depth and active-task limits through AutonomyPolicy.
-9. Keep approval requirements for external network access, installs and destructive operations.
+## Safety and truthfulness
+- Delegation does not grant tools or file permissions.
+- Current inference handlers reason only over supplied context.
+- No unapproved network, shell, installation or destructive file actions.
+- Reject unknown agent IDs, empty plans, excessive task counts and invalid JSON.
+- Keep the existing execution concurrency limit and approval gates.
+- Never report an agent as having inspected files, run tests or used external sources unless that action actually occurred.
 
-## Adding a specialist
-Add a distinct AgentRole only for a genuinely new responsibility; add its specialty instructions, role handler, profile tests and lifecycle tests. Add its visual identity only after the Core role is real.
-
-## Current limitation
-These six roles share one configured local inference provider. They do not yet have independent tool permissions, persistent memory, parallel planning/delegation or isolated model sessions. Do not describe them as autonomous tool-using workers until implemented and tested.
+## Current limitations
+The planner uses one configured local inference provider. Specialist handlers are role-specific prompts over that provider, not isolated models or tool-using sandboxes. The current plan is one-level fan-out followed by Inspector review; recursive subdelegation and persistent agent memory are not implemented.
