@@ -4,14 +4,20 @@ using Ultron.Core.Tasks;
 namespace Ultron.Core.Services;
 
 /// <summary>
-/// In-memory orchestration foundation. Persistence and model-backed planning
-/// are separate adapters and are not claimed as implemented yet.
+/// In-memory coordinator for agents and task lifecycle state.
+/// Persistence and model-backed planning are separate adapters.
 /// </summary>
 public sealed class TaskOrchestrator
 {
     private readonly Dictionary<string, AgentProfile> _agents = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, WorkItem> _tasks = [];
     private readonly object _sync = new();
+
+    /// <summary>
+    /// Raised after a task is created or its lifecycle state changes.
+    /// Subscribers receive an immutable snapshot outside the coordinator lock.
+    /// </summary>
+    public event Action<WorkItem>? TaskChanged;
 
     public IReadOnlyCollection<AgentProfile> Agents
     {
@@ -36,20 +42,61 @@ public sealed class TaskOrchestrator
         }
     }
 
-    public WorkItem Submit(string title, string description, string createdBy = "user")
+    public AgentProfile GetAgent(string agentId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentId);
+        lock (_sync)
+            return _agents.TryGetValue(agentId, out var agent)
+                ? agent
+                : throw new KeyNotFoundException($"Agent '{agentId}' was not found.");
+    }
+
+    public WorkItem GetTask(Guid taskId)
+    {
+        lock (_sync)
+            return _tasks.TryGetValue(taskId, out var task)
+                ? task
+                : throw new KeyNotFoundException($"Task '{taskId}' was not found.");
+    }
+
+    public WorkItem Submit(
+        string title,
+        string description,
+        string createdBy = "user",
+        Guid? parentTaskId = null,
+        int delegationDepth = 0)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new ArgumentException("Task title is required.", nameof(title));
         if (string.IsNullOrWhiteSpace(description))
             throw new ArgumentException("Task description is required.", nameof(description));
 
-        var item = WorkItem.Create(title, description, createdBy);
+        if (delegationDepth < 0)
+            throw new ArgumentOutOfRangeException(nameof(delegationDepth));
+        if (parentTaskId is null && delegationDepth != 0)
+            throw new ArgumentException("Root tasks must have delegation depth zero.", nameof(delegationDepth));
+        if (parentTaskId is not null)
+        {
+            lock (_sync)
+            {
+                if (!_tasks.ContainsKey(parentTaskId.Value))
+                    throw new KeyNotFoundException($"Parent task '{parentTaskId}' was not found.");
+            }
+        }
+
+        var item = WorkItem.Create(title, description, createdBy) with
+        {
+            ParentTaskId = parentTaskId,
+            DelegationDepth = delegationDepth
+        };
         lock (_sync) _tasks.Add(item.Id, item);
+        TaskChanged?.Invoke(item);
         return item;
     }
 
     public WorkItem Assign(Guid taskId, string agentId)
     {
+        WorkItem updated;
         lock (_sync)
         {
             if (!_agents.ContainsKey(agentId))
@@ -57,26 +104,39 @@ public sealed class TaskOrchestrator
             if (!_tasks.TryGetValue(taskId, out var current))
                 throw new KeyNotFoundException($"Task '{taskId}' was not found.");
 
-            var updated = TaskStateMachine.Transition(current, WorkItemStatus.Assigned)
+            updated = TaskStateMachine.Transition(current, WorkItemStatus.Assigned)
                 with { AssignedAgentId = agentId };
             _tasks[taskId] = updated;
-            return updated;
         }
+
+        TaskChanged?.Invoke(updated);
+        return updated;
     }
 
-    public WorkItem Transition(Guid taskId, WorkItemStatus next, string? reason = null)
+    public WorkItem Transition(
+        Guid taskId,
+        WorkItemStatus next,
+        string? reason = null,
+        string? resultSummary = null)
     {
+        WorkItem updated;
         lock (_sync)
         {
             if (!_tasks.TryGetValue(taskId, out var current))
                 throw new KeyNotFoundException($"Task '{taskId}' was not found.");
 
-            var updated = TaskStateMachine.Transition(current, next) with
+            updated = TaskStateMachine.Transition(current, next) with
             {
-                BlockReason = next == WorkItemStatus.Waiting ? reason : null
+                BlockReason = next is WorkItemStatus.Waiting or WorkItemStatus.NeedsApproval
+                    or WorkItemStatus.Failed ? reason : null,
+                ResultSummary = next == WorkItemStatus.Succeeded
+                    ? resultSummary
+                    : current.ResultSummary
             };
             _tasks[taskId] = updated;
-            return updated;
         }
+
+        TaskChanged?.Invoke(updated);
+        return updated;
     }
 }

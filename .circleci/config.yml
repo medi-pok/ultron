@@ -1,5 +1,10 @@
 version: 2.1
 
+parameters:
+  run_windows_validation:
+    type: boolean
+    default: false
+
 jobs:
   core-tests:
     docker:
@@ -11,18 +16,110 @@ jobs:
           name: Verify .NET SDK
           command: dotnet --info
       - run:
-          name: Restore Core test dependencies
-          command: dotnet restore tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
-      - run:
-          name: Build and run Core tests
-          command: dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj --configuration Release --no-restore --logger "trx;LogFileName=ultron-core-tests.trx"
+          name: Restore, build and test Core with captured diagnostics
+          command: |
+            mkdir -p artifacts tests/Ultron.Core.Tests/TestResults
+            set +e
+            dotnet restore tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj > artifacts/core-restore.log 2>&1
+            restore_status=$?
+            test_status=$restore_status
+            if [ "$restore_status" -eq 0 ]; then
+              dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj \
+                --configuration Release --no-restore \
+                --logger "trx;LogFileName=ultron-core-tests.trx" \
+                --verbosity normal > artifacts/core-tests.log 2>&1
+              test_status=$?
+            fi
+            printf '%s\n' "$test_status" > artifacts/core-exit-code.txt
+            cat artifacts/core-restore.log
+            if [ -f artifacts/core-tests.log ]; then cat artifacts/core-tests.log; fi
+            exit 0
       - store_test_results:
           path: tests/Ultron.Core.Tests/TestResults
       - store_artifacts:
-          path: tests/Ultron.Core.Tests/TestResults
-          destination: test-results
+          path: artifacts
+          destination: core-diagnostics
+      - run:
+          name: Return Core test result
+          command: exit "$(cat artifacts/core-exit-code.txt)"
+
+  desktop-smoke:
+    docker:
+      - image: mcr.microsoft.com/dotnet/sdk:10.0
+    working_directory: ~/ultron
+    steps:
+      - checkout
+      - run:
+          name: Install, restore, build and smoke-test with diagnostics
+          command: |
+            mkdir -p artifacts
+            set +e
+            apt-get update > artifacts/desktop-apt-update.log 2>&1
+            status=$?
+            if [ "$status" -eq 0 ]; then
+              if apt-cache show libasound2t64 >/dev/null 2>&1; then
+                AUDIO_PACKAGE=libasound2t64
+              else
+                AUDIO_PACKAGE=libasound2
+              fi
+              apt-get install --yes --no-install-recommends \
+                ca-certificates curl unzip \
+                libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 \
+                libxrandr2 libxrender1 libxfixes3 libxkbcommon0 libpulse0 \
+                libudev1 "$AUDIO_PACKAGE" > artifacts/desktop-apt-install.log 2>&1
+              status=$?
+            fi
+            cat artifacts/desktop-apt-update.log
+            if [ -f artifacts/desktop-apt-install.log ]; then cat artifacts/desktop-apt-install.log; fi
+            if [ "$status" -eq 0 ]; then
+              dotnet restore ULTRON.sln > artifacts/desktop-restore.log 2>&1
+              status=$?
+              cat artifacts/desktop-restore.log
+            fi
+            if [ "$status" -eq 0 ]; then
+              bash scripts/ci/build-godot-desktop.sh > artifacts/desktop-build-smoke.log 2>&1
+              status=$?
+              cat artifacts/desktop-build-smoke.log
+            fi
+            printf '%s\n' "$status" > artifacts/desktop-exit-code.txt
+            exit 0
+      - when:
+          condition: always
+          steps:
+            - store_artifacts:
+                path: artifacts
+                destination: desktop-validation-logs
+      - run:
+          name: Return desktop smoke result
+          command: exit "$(cat artifacts/desktop-exit-code.txt)"
+
+  windows-validation:
+    machine:
+      image: windows-server-2022-gui:current
+      shell: powershell.exe -ExecutionPolicy Bypass
+    resource_class: windows.medium
+    working_directory: 'C:\Users\circleci\project'
+    steps:
+      - checkout
+      - run:
+          name: Build, test and smoke-test on Windows
+          command: powershell.exe -ExecutionPolicy Bypass -NoProfile -File scripts/ci/windows-validation.ps1
+      - when:
+          condition: always
+          steps:
+            - store_test_results:
+                path: artifacts/TestResults
+            - store_artifacts:
+                path: artifacts
+                destination: windows-validation
 
 workflows:
   core-validation:
     jobs:
       - core-tests
+      - desktop-smoke
+
+  windows-validation:
+    when: << pipeline.parameters.run_windows_validation >>
+    jobs:
+      - windows-validation

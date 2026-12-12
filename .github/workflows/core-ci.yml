@@ -2,7 +2,7 @@ name: Core CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, circleci-project-setup ]
   pull_request:
     branches: [ main ]
 
@@ -11,7 +11,8 @@ permissions:
 
 jobs:
   core-tests:
-    # Core is platform-independent; use Linux CI to avoid unnecessary Windows runner allocation.
+    # Platform-independent core checks run on Linux. Windows GUI validation
+    # is a separate manual workflow so it can use an interactive Windows runner.
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

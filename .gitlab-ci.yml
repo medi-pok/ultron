@@ -1,0 +1,22 @@
+stages:
+  - validate
+
+# GitLab SaaS Windows requires account identity verification. Keep this job
+# manual so normal pushes and Linux validation are not blocked by that gate.
+windows-validation:
+  stage: validate
+  tags:
+    - saas-windows-medium-amd64
+  timeout: 60m
+  interruptible: true
+  variables:
+    GIT_STRATEGY: fetch
+  when: manual
+  allow_failure: true
+  script:
+    - powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\ci\windows-validation.ps1 -SkipGuiCapture
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - artifacts/
