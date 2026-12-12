@@ -26,8 +26,11 @@ public sealed class InferenceTaskHandler(
     {
         ArgumentNullException.ThrowIfNull(context);
 
+        var specialty = AgentSpecialtyCatalog.Get(context.Agent.Role);
         var systemPrompt =
-            $"You are the {context.Agent.DisplayName}, operating as a {context.Agent.Role} agent in ULTRON. " +
+            $"You are {specialty.DisplayName}, the {specialty.Department} specialist in ULTRON. " +
+            $"Your skills include: {string.Join(", ", specialty.Skills)}. " +
+            specialty.SystemInstructions + " " +
             "Complete the assigned task using reasoning only. Do not claim to have accessed files, " +
             "used tools, browsed the network, or changed external state. Clearly state limitations.";
 
