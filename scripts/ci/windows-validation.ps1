@@ -56,8 +56,13 @@ try {
     Expand-Archive -Path $godotArchive -DestinationPath $godotDirectory -Force
     $godot = Get-ChildItem -Path $godotDirectory -Filter 'Godot_v4.8-stable_mono_win64_console.exe' -Recurse |
         Select-Object -First 1 -ExpandProperty FullName
+    $godotGui = Get-ChildItem -Path $godotDirectory -Filter 'Godot_v4.8-stable_mono_win64.exe' -Recurse |
+        Select-Object -First 1 -ExpandProperty FullName
     if (-not $godot) {
         throw 'The expected Godot 4.8 .NET console executable was not found in the official archive.'
+    }
+    if (-not $godotGui) {
+        throw 'The expected Godot 4.8 .NET GUI executable was not found in the official archive.'
     }
     Invoke-CheckedCommand -Label 'Godot version' -Executable $godot -Arguments @('--version')
 
@@ -83,7 +88,49 @@ try {
         '--headless', '--audio-driver', 'Dummy', '--path', $projectPath, '--quit-after', '120', '--log-file', $runtimeLog
     )
 
-    Write-Host 'Windows solution build, Core tests, Godot editor build and headless scene startup passed.'
+    Write-Host 'Launching the actual desktop scene on the Windows GUI executor.'
+    $guiLog = Join-Path $artifactDirectory 'godot-gui-smoke.log'
+    $screenshotPath = Join-Path $artifactDirectory 'ultron-desktop.png'
+    $guiProcess = Start-Process -FilePath $godotGui -ArgumentList @('--path', $projectPath, '--log-file', $guiLog) -PassThru
+    try {
+        $windowReady = $false
+        for ($attempt = 0; $attempt -lt 30; $attempt++) {
+            Start-Sleep -Seconds 1
+            $guiProcess.Refresh()
+            if ($guiProcess.HasExited) {
+                throw "Godot GUI exited before a window appeared. Exit code: $($guiProcess.ExitCode)."
+            }
+            if ($guiProcess.MainWindowHandle -ne 0) {
+                $windowReady = $true
+                break
+            }
+        }
+        if (-not $windowReady) {
+            throw 'Godot GUI did not expose a desktop window within 30 seconds.'
+        }
+
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type -AssemblyName System.Drawing
+        $screenBounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $bitmap = New-Object System.Drawing.Bitmap($screenBounds.Width, $screenBounds.Height)
+        $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+        try {
+            $graphics.CopyFromScreen($screenBounds.X, $screenBounds.Y, 0, 0, $screenBounds.Size)
+            $bitmap.Save($screenshotPath, [System.Drawing.Imaging.ImageFormat]::Png)
+        }
+        finally {
+            $graphics.Dispose()
+            $bitmap.Dispose()
+        }
+        Write-Host "Captured Windows desktop screenshot: $screenshotPath"
+    }
+    finally {
+        if ($guiProcess -and -not $guiProcess.HasExited) {
+            Stop-Process -Id $guiProcess.Id -Force
+        }
+    }
+
+    Write-Host 'Windows solution build, Core tests, Godot editor build, headless startup and GUI screenshot passed.'
 }
 catch {
     $failure = $_
