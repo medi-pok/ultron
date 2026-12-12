@@ -10,7 +10,7 @@ windows-validation:
   variables:
     GIT_STRATEGY: fetch
   script:
-    - powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\ci\windows-validation.ps1
+    - powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\ci\windows-validation.ps1 -SkipGuiCapture
   artifacts:
     when: always
     expire_in: 7 days
