@@ -26,15 +26,15 @@ public sealed class AgentDelegationCoordinatorTests
         Assert.Equal(WorkItemStatus.Succeeded, result.ParentTask.Status);
         Assert.Equal(2, result.SpecialistTasks.Count);
         Assert.All(result.SpecialistTasks, task => Assert.Equal(WorkItemStatus.Succeeded, task.Status));
-        Assert.NotNull(result.InspectorTask);
-        Assert.Equal("inspector", result.InspectorTask.AssignedAgentId);
-        Assert.Equal(WorkItemStatus.Succeeded, result.InspectorTask.Status);
+        var inspectorTask = Assert.IsType<WorkItem>(result.InspectorTask);
+        Assert.Equal("inspector", inspectorTask.AssignedAgentId);
+        Assert.Equal(WorkItemStatus.Succeeded, inspectorTask.Status);
         Assert.All(result.SpecialistTasks, task =>
         {
             Assert.Equal(parent.Id, task.ParentTaskId);
             Assert.Equal(1, task.DelegationDepth);
         });
-        Assert.Contains("Inspector review", result.ParentTask.ResultSummary);
+        Assert.Contains("Inspector review", result.ParentTask.ResultSummary!);
     }
 
     [Fact]
