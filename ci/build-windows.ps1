@@ -4,20 +4,12 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $workspace = (Get-Location).Path
 $diagnostics = Join-Path $workspace "ci-diagnostics"
-New-Item -ItemType Directory -Force -Path $diagnostics | Out-Null
+$output = Join-Path $workspace "src/Ultron.Desktop/build/windows"
+New-Item -ItemType Directory -Force -Path $diagnostics, $output | Out-Null
 $transcript = Join-Path $diagnostics "windows-build.log"
+$statusFile = Join-Path $diagnostics "build-status.txt"
+Set-Content -Path $statusFile -Value "SUCCESS" -Encoding ascii
 Start-Transcript -Path $transcript -Force | Out-Null
-
-function Invoke-CheckedNative {
-    param([string]$Label, [scriptblock]$Command)
-    Write-Host ""
-    Write-Host "===== $Label ====="
-    & $Command
-    $code = $LASTEXITCODE
-    if ($null -ne $code -and $code -ne 0) {
-        throw "$Label failed with exit code $code"
-    }
-}
 
 try {
     Write-Host "Workspace: $workspace"
@@ -51,7 +43,7 @@ try {
 
     Write-Host ""
     Write-Host "===== Download Godot 4.8 .NET editor ====="
-    $tools = Join-Path $env:RUNNER_TEMP "ultron-godot-tools"
+    $tools = Join-Path $env:TEMP "ultron-godot-tools"
     $editorZip = Join-Path $env:TEMP "godot-mono-win64.zip"
     $templatesZip = Join-Path $env:TEMP "godot-mono-templates.tpz"
     $templatesExtract = Join-Path $env:TEMP "godot-mono-templates"
@@ -96,8 +88,6 @@ try {
 
     Write-Host ""
     Write-Host "===== Export Windows x64 application ====="
-    $output = Join-Path $workspace "src/Ultron.Desktop/build/windows"
-    New-Item -ItemType Directory -Force -Path $output | Out-Null
     & $godot.FullName --headless --path src/Ultron.Desktop --export-release "Windows Desktop" "build/windows/ULTRON.exe"
     if ($LASTEXITCODE -ne 0) { throw "Godot Windows export failed with exit code $LASTEXITCODE" }
     $exe = Join-Path $output "ULTRON.exe"
@@ -122,11 +112,11 @@ try {
     Write-Host "WINDOWS_BUILD_RESULT=SUCCESS"
 }
 catch {
+    Set-Content -Path $statusFile -Value "FAILED" -Encoding ascii
     Write-Host ""
     Write-Host "WINDOWS_BUILD_RESULT=FAILED"
     Write-Host ($_ | Out-String)
     if ($_.ScriptStackTrace) { Write-Host $_.ScriptStackTrace }
-    exit 1
 }
 finally {
     Stop-Transcript | Out-Null

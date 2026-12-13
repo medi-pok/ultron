@@ -97,14 +97,20 @@ jobs:
           name: Build and export Godot 4.8 .NET Windows x64 application
           no_output_timeout: 35m
           command: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ci/build-windows.ps1
-      - when: always
-        steps:
-          - store_artifacts:
-              path: ci-diagnostics
-              destination: windows-build-diagnostics
-          - store_artifacts:
-              path: src/Ultron.Desktop/build/windows
-              destination: ultron-windows-x64
+      - store_artifacts:
+          path: ci-diagnostics
+          destination: windows-build-diagnostics
+      - store_artifacts:
+          path: src/Ultron.Desktop/build/windows
+          destination: ultron-windows-x64
+      - run:
+          name: Fail job if Windows build script reported an error
+          command: |
+            $status = Get-Content ci-diagnostics/build-status.txt -ErrorAction Stop
+            if ($status -ne "SUCCESS") {
+              Write-Error "Windows export failed; see windows-build-diagnostics/windows-build.log."
+              exit 1
+            }
 
 workflows:
   core-validation:
