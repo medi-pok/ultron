@@ -9,6 +9,12 @@ namespace Ultron.Core.Tests;
 public sealed class UltronEventPublisherTests
 {
     [Fact]
+    public void OrchestratorPreservesParameterlessConstructor()
+    {
+        Assert.NotNull(typeof(TaskOrchestrator).GetConstructor(Type.EmptyTypes));
+    }
+
+    [Fact]
     public void OrchestratorPublishesOnlySuccessfulLifecycleChanges()
     {
         var publisher = new InMemoryUltronEventPublisher();
@@ -46,6 +52,7 @@ public sealed class UltronEventPublisherTests
                 Assert.Equal(WorkItemStatus.Running, item.Status);
             });
         Assert.Empty(publisher.DrainSubscriberFailures());
+        Assert.Empty(orchestrator.DrainPublishFailures());
     }
 
     [Fact]
@@ -82,26 +89,56 @@ public sealed class UltronEventPublisherTests
         Assert.Equal(task.Id, failure.Event.TaskId);
         Assert.IsType<InvalidOperationException>(failure.Exception);
         Assert.Empty(publisher.DrainSubscriberFailures());
+        Assert.Empty(orchestrator.DrainPublishFailures());
+    }
+
+    [Fact]
+    public void ThrowingCustomPublisherDoesNotMakeCommittedSubmissionLookUnsuccessful()
+    {
+        var orchestrator = new TaskOrchestrator(new ThrowingPublisher());
+
+        var task = orchestrator.Submit("Prepare report", "Summarize approved research.");
+
+        Assert.Equal(task.Id, Assert.Single(orchestrator.Tasks).Id);
+        var failure = Assert.Single(orchestrator.DrainPublishFailures());
+        Assert.Equal(task.Id, failure.Event.TaskId);
+        Assert.IsType<InvalidOperationException>(failure.Exception);
+    }
+
+    [Fact]
+    public void SubscriberFailureDiagnosticsRemainBounded()
+    {
+        var publisher = new InMemoryUltronEventPublisher();
+        publisher.EventPublished += _ => throw new InvalidOperationException("subscriber failed");
+
+        for (var index = 0; index < 300; index++)
+        {
+            publisher.Publish(UltronEvent.Create(
+                UltronEventType.TaskSubmitted,
+                $"Task {index} submitted.",
+                taskId: Guid.NewGuid(),
+                status: WorkItemStatus.Queued));
+        }
+
+        Assert.Equal(256, publisher.DrainSubscriberFailures().Count);
     }
 
     [Fact]
     public async Task ConcurrentMutationsPublishInMutationOrder()
     {
         var publisher = new InMemoryUltronEventPublisher();
+        var receivedSummaries = new List<string>();
         using var firstSubscriberEntered = new ManualResetEventSlim();
         using var releaseFirstSubscriber = new ManualResetEventSlim();
-        using var secondEventReceived = new ManualResetEventSlim();
+        using var secondSubmitStarted = new ManualResetEventSlim();
 
         publisher.EventPublished += item =>
         {
+            receivedSummaries.Add(item.Summary);
             if (item.Summary.Contains("'first'", StringComparison.Ordinal))
             {
                 firstSubscriberEntered.Set();
                 releaseFirstSubscriber.Wait(TimeSpan.FromSeconds(10));
-            }
-            else if (item.Summary.Contains("'second'", StringComparison.Ordinal))
-            {
-                secondEventReceived.Set();
             }
         };
 
@@ -109,10 +146,15 @@ public sealed class UltronEventPublisherTests
         var first = Task.Run(() => orchestrator.Submit("first", "First task"));
         Assert.True(firstSubscriberEntered.Wait(TimeSpan.FromSeconds(5)));
 
-        var second = Task.Run(() => orchestrator.Submit("second", "Second task"));
+        var second = Task.Run(() =>
+        {
+            secondSubmitStarted.Set();
+            return orchestrator.Submit("second", "Second task");
+        });
+
         try
         {
-            Assert.False(secondEventReceived.Wait(TimeSpan.FromMilliseconds(150)));
+            Assert.True(secondSubmitStarted.Wait(TimeSpan.FromSeconds(5)));
         }
         finally
         {
@@ -120,7 +162,9 @@ public sealed class UltronEventPublisherTests
         }
 
         await Task.WhenAll(first, second);
-        Assert.True(secondEventReceived.IsSet);
+        Assert.Equal(2, receivedSummaries.Count);
+        Assert.Contains("'first'", receivedSummaries[0], StringComparison.Ordinal);
+        Assert.Contains("'second'", receivedSummaries[1], StringComparison.Ordinal);
         Assert.Empty(publisher.DrainSubscriberFailures());
     }
 
@@ -153,5 +197,13 @@ public sealed class UltronEventPublisherTests
         Assert.Equal(1, received.SchemaVersion);
         Assert.Equal("core.task-orchestrator", received.Source);
         Assert.Equal(TimeSpan.Zero, received.OccurredAtUtc.Offset);
+    }
+
+    private sealed class ThrowingPublisher : IUltronEventPublisher
+    {
+        public event Action<UltronEvent>? EventPublished;
+
+        public void Publish(UltronEvent item) =>
+            throw new InvalidOperationException("publisher unavailable");
     }
 }
