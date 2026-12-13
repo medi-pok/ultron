@@ -106,6 +106,17 @@ public sealed class AgentDelegationCoordinator
                 .Where(task => task.ParentTaskId == directorTaskId).ToArray(), null,
                 "Delegation was cancelled.");
         }
+        catch (Exception exception)
+        {
+            var current = _orchestrator.GetTask(directorTaskId);
+            if (current.Status == WorkItemStatus.Running)
+                current = _orchestrator.Transition(
+                    directorTaskId, WorkItemStatus.Failed,
+                    $"Specialist execution threw: {exception.Message}");
+            return new DelegationExecutionResult(current, _orchestrator.Tasks
+                .Where(task => task.ParentTaskId == directorTaskId).ToArray(), null,
+                "Specialist execution failed unexpectedly; Inspector review was skipped.");
+        }
 
         var failed = completed.FirstOrDefault(task => task.Status == WorkItemStatus.Failed);
         var blocked = completed.FirstOrDefault(task =>
@@ -141,7 +152,37 @@ public sealed class AgentDelegationCoordinator
             runningParent.Id,
             runningParent.DelegationDepth + 1);
         review = _orchestrator.Assign(review.Id, inspector.Id);
-        var reviewed = await _engine.ExecuteAsync(review.Id, cancellationToken).ConfigureAwait(false);
+        WorkItem reviewed;
+        try
+        {
+            reviewed = await _engine.ExecuteAsync(review.Id, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            var currentReview = _orchestrator.GetTask(review.Id);
+            if (currentReview.Status is WorkItemStatus.Assigned or WorkItemStatus.Running)
+                currentReview = _orchestrator.Transition(review.Id, WorkItemStatus.Cancelled);
+
+            var currentParent = _orchestrator.GetTask(directorTaskId);
+            if (currentParent.Status == WorkItemStatus.Running)
+                currentParent = _orchestrator.Transition(directorTaskId, WorkItemStatus.Cancelled);
+            return new DelegationExecutionResult(
+                currentParent, completed, currentReview, "Inspector review was cancelled.");
+        }
+        catch (Exception exception)
+        {
+            var currentReview = _orchestrator.GetTask(review.Id);
+            if (currentReview.Status is WorkItemStatus.Assigned or WorkItemStatus.Running)
+                currentReview = _orchestrator.Transition(
+                    review.Id, WorkItemStatus.Failed, $"Inspector execution threw: {exception.Message}");
+
+            var currentParent = _orchestrator.GetTask(directorTaskId);
+            if (currentParent.Status == WorkItemStatus.Running)
+                currentParent = _orchestrator.Transition(
+                    directorTaskId, WorkItemStatus.Failed, $"Inspector execution failed: {exception.Message}");
+            return new DelegationExecutionResult(
+                currentParent, completed, currentReview, "Inspector review failed unexpectedly.");
+        }
 
         if (reviewed.Status != WorkItemStatus.Succeeded)
         {
@@ -157,7 +198,7 @@ public sealed class AgentDelegationCoordinator
 
         var summary = $"Completed {completed.Length} specialist task(s). Inspector review: {reviewed.ResultSummary}";
         var parentSucceeded = _orchestrator.Transition(
-            directorTaskId, WorkItemStatus.Succeeded, resultSummary: summary);
+            directorTaskId, WorkItemStatus.Succeeded, null, summary);
         return new DelegationExecutionResult(parentSucceeded, completed, reviewed, summary);
     }
 
