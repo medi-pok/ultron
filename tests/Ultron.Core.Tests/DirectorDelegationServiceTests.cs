@@ -68,6 +68,23 @@ public sealed class DirectorDelegationServiceTests
             planner.CreatePlanAsync(task, orchestrator.Agents, policy));
     }
 
+    [Fact]
+    public async Task PlannerExtractsJsonWhenProseContainsOtherBraces()
+    {
+        var planner = new InferenceDirectorTaskPlanner(new FakeInferenceProvider(
+            """The plan is {ready}; the structured result follows:
+            {"tasks":[{"agentId":"researcher","title":"Research","description":"Review supplied facts."}]}"""));
+        var orchestrator = CreateAgents();
+        var task = orchestrator.Submit("Goal", "Description.");
+        var policy = new AutonomyPolicy();
+
+        var plan = await planner.CreatePlanAsync(task, orchestrator.Agents, policy);
+
+        var assignment = Assert.Single(plan);
+        Assert.Equal("researcher", assignment.AgentId);
+    }
+
+
     private static TaskOrchestrator CreateAgents()
     {
         var orchestrator = new TaskOrchestrator();
