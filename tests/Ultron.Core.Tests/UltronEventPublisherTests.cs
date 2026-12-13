@@ -97,7 +97,7 @@ public sealed class UltronEventPublisherTests
             if (item.Summary.Contains("'first'", StringComparison.Ordinal))
             {
                 firstSubscriberEntered.Set();
-                releaseFirstSubscriber.Wait(TimeSpan.FromSeconds(5));
+                releaseFirstSubscriber.Wait(TimeSpan.FromSeconds(10));
             }
             else if (item.Summary.Contains("'second'", StringComparison.Ordinal))
             {
@@ -110,11 +110,16 @@ public sealed class UltronEventPublisherTests
         Assert.True(firstSubscriberEntered.Wait(TimeSpan.FromSeconds(5)));
 
         var second = Task.Run(() => orchestrator.Submit("second", "Second task"));
-        Assert.False(secondEventReceived.Wait(TimeSpan.FromMilliseconds(150)));
+        try
+        {
+            Assert.False(secondEventReceived.Wait(TimeSpan.FromMilliseconds(150)));
+        }
+        finally
+        {
+            releaseFirstSubscriber.Set();
+        }
 
-        releaseFirstSubscriber.Set();
         await Task.WhenAll(first, second);
-
         Assert.True(secondEventReceived.IsSet);
         Assert.Empty(publisher.DrainSubscriberFailures());
     }
