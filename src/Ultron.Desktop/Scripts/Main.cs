@@ -149,7 +149,9 @@ public partial class Main : Node2D
             _notice = "EMERGENCY STOP  /  Cancellation signalled; restart required";
         else if (_executionControl.IsPaused)
             _notice = "DISPATCH PAUSED  /  Existing handlers continue; new work is held";
-        else if (latest is not null)
+        else if (latest is not null
+            && (_notice == "SYSTEM READY  /  No tasks submitted"
+                || _notice.StartsWith("LATEST TASK", StringComparison.Ordinal)))
             _notice = $"LATEST TASK  /  {latest.Status.ToString().ToUpperInvariant()}  /  {latest.Title}";
 
         QueueRedraw();
@@ -289,9 +291,13 @@ public partial class Main : Node2D
                 .ConfigureAwait(false);
             _pendingActivity.Enqueue($"Director result: {result.Summary}");
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _pendingActivity.Enqueue("Director task cancelled by operator.");
+        }
         catch (Exception exception)
         {
-            _pendingActivity.Enqueue($"Director execution could not start: {exception.Message}");
+            _pendingActivity.Enqueue($"Director execution failed: {exception.Message}");
         }
         finally
         {
@@ -306,9 +312,13 @@ public partial class Main : Node2D
         {
             await _executionEngine.ExecuteAsync(taskId, cancellationToken).ConfigureAwait(false);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _pendingActivity.Enqueue("Task execution cancelled by operator.");
+        }
         catch (Exception exception)
         {
-            _pendingActivity.Enqueue($"Execution could not start: {exception.Message}");
+            _pendingActivity.Enqueue($"Task execution failed: {exception.Message}");
         }
         finally
         {
