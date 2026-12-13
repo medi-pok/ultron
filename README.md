@@ -62,3 +62,9 @@ See [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Project knowledge and AI contributors
+
+- [AI coding-agent instructions](AGENTS.md)
+- [Current project status](docs/ULTRON_STATUS.md)
+- [Engineering knowledge workflow (Graphify + Markdown)](docs/ENGINEERING_KNOWLEDGE.md)
