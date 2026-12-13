@@ -7,7 +7,7 @@ Status key:
 - **Planned** — not implemented yet.
 - **Blocked** — progress depends on a missing capability, fix or approval.
 
-Current working branch: `feature/agent-team-kaggle`, PR #2, head `44f4a25934d0e6f281b25d791ab739e060466aea`. PR #2 is open and not merged.
+Current working branch: `feature/agent-team-kaggle`, PR #2, latest documentation commit `d37c87478434f4c30bb5a758c3c519ee9d549e4c`. The event-system code reviewed here is from source commit `44f4a25934d0e6f281b25d791ab739e060466aea`. PR #2 is open and not merged.
 
 ## Foundation
 
