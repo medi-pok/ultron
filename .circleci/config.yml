@@ -41,11 +41,20 @@ jobs:
 
             echo "=== Install Godot runtime dependencies ==="
             apt-get update
-            if apt-cache show libasound2t64 2>/dev/null | grep -q '^Package:'; then
+            alsa_candidate="$(apt-cache policy libasound2t64 2>/dev/null | awk '/Candidate:/ {print $2}')"
+            if [ -n "$alsa_candidate" ] && [ "$alsa_candidate" != "(none)" ]; then
               alsa_package=libasound2t64
             else
-              alsa_package=libasound2
+              alsa_candidate="$(apt-cache policy libasound2 2>/dev/null | awk '/Candidate:/ {print $2}')"
+              if [ -n "$alsa_candidate" ] && [ "$alsa_candidate" != "(none)" ]; then
+                alsa_package=libasound2
+              else
+                echo "ERROR: No installable ALSA runtime package found (libasound2t64 or libasound2)"
+                apt-cache policy libasound2t64 libasound2
+                exit 1
+              fi
             fi
+            echo "Using ALSA package: $alsa_package ($alsa_candidate)"
             apt-get install -y --no-install-recommends ca-certificates curl unzip \
               libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxrandr2 libxi6 \
               "$alsa_package" libpulse0 libudev1 libxkbcommon0 libwayland-client0 libgl1
