@@ -98,8 +98,8 @@ public sealed class TaskExecutionEngine
                 {
                     TaskExecutionOutcome.Succeeded when !string.IsNullOrWhiteSpace(result.Summary) =>
                         _orchestrator.Transition(
-                            taskId, WorkItemStatus.Succeeded,
-                            resultSummary: result.Summary.Trim()),
+                            taskId, WorkItemStatus.Succeeded, null,
+                            result.Summary.Trim()),
 
                     TaskExecutionOutcome.Succeeded =>
                         _orchestrator.Transition(
