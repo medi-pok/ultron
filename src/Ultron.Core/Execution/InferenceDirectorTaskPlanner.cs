@@ -106,11 +106,54 @@ public sealed class InferenceDirectorTaskPlanner(IInferenceProvider provider) : 
                 trimmed = trimmed[(firstLine + 1)..lastFence].Trim();
         }
 
-        var start = trimmed.IndexOf('{');
-        var end = trimmed.LastIndexOf('}');
-        if (start < 0 || end <= start)
-            throw new InvalidOperationException("Director response did not contain a JSON object.");
-        return trimmed[start..(end + 1)];
+        // Search balanced object candidates so braces in surrounding prose do not
+        // swallow the actual JSON payload. Ignore non-JSON brace examples.
+        for (var start = trimmed.IndexOf('{'); start >= 0; start = trimmed.IndexOf('{', start + 1))
+        {
+            var depth = 0;
+            var inString = false;
+            var escaped = false;
+            for (var index = start; index < trimmed.Length; index++)
+            {
+                var character = trimmed[index];
+                if (inString)
+                {
+                    if (escaped)
+                        escaped = false;
+                    else if (character == '\\\\')
+                        escaped = true;
+                    else if (character == '"')
+                        inString = false;
+                    continue;
+                }
+
+                if (character == '"')
+                {
+                    inString = true;
+                    continue;
+                }
+
+                if (character == '{')
+                    depth++;
+                else if (character == '}' && --depth == 0)
+                {
+                    var candidate = trimmed[start..(index + 1)];
+                    try
+                    {
+                        using var document = JsonDocument.Parse(candidate);
+                        if (document.RootElement.ValueKind == JsonValueKind.Object)
+                            return candidate;
+                    }
+                    catch (JsonException)
+                    {
+                        // A prose brace group is not the requested JSON object; try the next one.
+                    }
+                    break;
+                }
+            }
+        }
+
+        throw new InvalidOperationException("Director response did not contain a valid JSON object.");
     }
 }
 
