@@ -73,6 +73,22 @@ public sealed class ExecutionControlTests
         Assert.False(handler.Started.Task.IsCompleted);
     }
 
+    [Fact]
+    public async Task DisposeWhilePausedReleasesWaitersWithCancellation()
+    {
+        var control = new ExecutionControl();
+        control.Pause();
+        var waiting = control.WaitUntilResumedAsync();
+
+        control.Dispose();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            waiting.WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.False(control.IsPaused);
+        Assert.True(control.IsEmergencyStopped);
+    }
+
+
     private static TaskOrchestrator CreateAssignedTask(out WorkItem task)
     {
         var orchestrator = new TaskOrchestrator();
