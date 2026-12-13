@@ -31,8 +31,17 @@ jobs:
       - run:
           name: Install Godot runtime dependencies
           command: |
+            set -euxo pipefail
             apt-get update
-            apt-get install -y --no-install-recommends ca-certificates curl unzip libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxrandr2 libxi6 libasound2 libpulse0 libudev1
+            # Debian 13 renamed libasound2 to libasound2t64; Ubuntu/Debian 12 still use libasound2.
+            if apt-cache show libasound2t64 >/dev/null 2>&1; then
+              alsa_package=libasound2t64
+            else
+              alsa_package=libasound2
+            fi
+            apt-get install -y --no-install-recommends ca-certificates curl unzip \
+              libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxrandr2 libxi6 \
+              "$alsa_package" libpulse0 libudev1 libxkbcommon0 libwayland-client0 libgl1
       - run:
           name: Download Godot 4.8 .NET
           command: |
