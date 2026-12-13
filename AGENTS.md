@@ -29,18 +29,14 @@ Prefer the smallest complete change. Reuse existing patterns and dependencies. A
 
 ## 3. Current repository state
 
-Last documented on 2026-12-13:
+Last verified on 2026-12-13:
 
-- Active documentation/agent-event branch: `feature/agent-team-kaggle`.
-- Latest documentation commit on PR #2 branch: `d37c87478434f4c30bb5a758c3c519ee9d549e4c`. The event-system source/review baseline is commit `44f4a25934d0e6f281b25d791ab739e060466aea`; the newer commit changes Markdown documentation only. PR #2 is open and not merged.
-- PR #2 contains a Core version-1 event envelope, process-local publisher and lifecycle event publication. CircleCI `core-tests` passed for that head.
-- GitHub Actions `core-tests` failed for the same PR #2 head. Do not summarize CI as entirely green.
-- Independent Graphify review found three P2 and one P3 event-system findings. Resolve them with regression tests before merging; see `docs/AUDIT-2026-12-11.md`.
-- The Godot scene is still a visual prototype. Its six placeholder agents move decoratively; the UI is not connected to Core events or real worker execution.
-- The 12 roles in `docs/AGENT_TEAM.md` are engineering/workforce definitions, not 12 running autonomous agents.
-- No persistent worker runtime or Kaggle session is connected.
-- SQLite persistence, production tool adapters, approval UI, durable event history, installer and Windows graphical acceptance remain incomplete.
-- A separate open draft PR #1 on `circleci-project-setup` contains additional Core/inference work. It is not merged into the current branch. Never silently assume those files are present here.
+- Active branch: feature/agent-team-kaggle; PR #2 remains open, Ready for Review, and unmerged.
+- Latest PR #2 head: d58eb34fc9217c01c448f2633eb793193514d4ba.
+- Core event handling includes subscriber isolation, serialized mutations, bounded subscriber/publisher failure diagnostics, event payload validation and a preserved public parameterless TaskOrchestrator constructor.
+- CircleCI core-tests passed for the latest head (job #317).
+- GitHub Actions core-tests failed before runner allocation on the latest head (runner_id 0, no steps). This is not evidence of a C# compile/test failure; the exact GitHub-side cause remains unknown.
+- All eight inline Graphify review threads have been resolved after the fixes and regression tests. A fresh Graphify re-review is pending.
 
 Always re-check live GitHub state before relying on these branch/CI details; they can change after this file is updated.
 
