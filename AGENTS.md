@@ -32,7 +32,7 @@ Prefer the smallest complete change. Reuse existing patterns and dependencies. A
 Last documented on 2026-12-13:
 
 - Active documentation/agent-event branch: `feature/agent-team-kaggle`.
-- Current PR #2 head at the time of this update: `44f4a25934d0e6f281b25d791ab739e060466aea`; PR #2 is open and not merged.
+- Latest documentation commit on PR #2 branch: `d37c87478434f4c30bb5a758c3c519ee9d549e4c`. The event-system source/review baseline is commit `44f4a25934d0e6f281b25d791ab739e060466aea`; the newer commit changes Markdown documentation only. PR #2 is open and not merged.
 - PR #2 contains a Core version-1 event envelope, process-local publisher and lifecycle event publication. CircleCI `core-tests` passed for that head.
 - GitHub Actions `core-tests` failed for the same PR #2 head. Do not summarize CI as entirely green.
 - Independent Graphify review found three P2 and one P3 event-system findings. Resolve them with regression tests before merging; see `docs/AUDIT-2026-12-11.md`.
