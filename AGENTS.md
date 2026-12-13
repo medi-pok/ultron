@@ -32,7 +32,7 @@ Prefer the smallest complete change. Reuse existing patterns and dependencies. A
 Last verified on 2026-12-13:
 
 - Active branch: feature/agent-team-kaggle; PR #2 remains open, Ready for Review, and unmerged.
-- Latest PR #2 head: d58eb34fc9217c01c448f2633eb793193514d4ba.
+- Latest Core implementation commit: d58eb34fc9217c01c448f2633eb793193514d4ba; subsequent commits synchronize documentation and do not change Core source.
 - Core event handling includes subscriber isolation, serialized mutations, bounded subscriber/publisher failure diagnostics, event payload validation and a preserved public parameterless TaskOrchestrator constructor.
 - CircleCI core-tests passed for the latest head (job #317).
 - GitHub Actions core-tests failed before runner allocation on the latest head (runner_id 0, no steps). This is not evidence of a C# compile/test failure; the exact GitHub-side cause remains unknown.
