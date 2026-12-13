@@ -121,7 +121,8 @@ public sealed class LlamaCppServerProvider : IInferenceProvider, IDisposable
 
         int? promptTokens = null;
         int? completionTokens = null;
-        if (root.TryGetProperty("usage", out var usage))
+        if (root.TryGetProperty("usage", out var usage)
+            && usage.ValueKind == JsonValueKind.Object)
         {
             if (usage.TryGetProperty("prompt_tokens", out var promptElement)
                 && promptElement.TryGetInt32(out var promptValue))
