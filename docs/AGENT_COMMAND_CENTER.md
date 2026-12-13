@@ -1,6 +1,6 @@
 # Agent Command Center — Live Text + Animated View
 
-Status: **design plus partial Core event foundation**. A version-1 event envelope and process-local publisher are implemented in Core, and CircleCI Core tests passed for PR #2 head `44f4a25`. The Godot UI is not connected to those events. No autonomous workers, cross-process event transport, persistent event history or Kaggle sessions are running.
+Status: **design plus partial Core event foundation**. Core now has a version-1 event envelope, process-local ordered publisher, subscriber isolation, bounded failure diagnostics, event validation and serialized orchestrator mutations. CircleCI Core tests passed for PR #2 head d58eb34 (job #317). The Godot UI is not connected to those events. No autonomous workers, cross-process event transport, persistent event history or Kaggle sessions are running.
 
 ## Goal
 
