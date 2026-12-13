@@ -41,7 +41,7 @@ Open `src/Ultron.Desktop/project.godot` with the Godot 4.8 .NET editor to inspec
 
 ## Current verified state — 2026-12-13
 
-The current PR #2 head is d58eb34fc9217c01c448f2633eb793193514d4ba on branch feature/agent-team-kaggle. [PR #2](https://github.com/medi-pok/ultron/pull/2) remains open, Ready for Review, and unmerged.
+The latest Core implementation commit is d58eb34fc9217c01c448f2633eb793193514d4ba on branch feature/agent-team-kaggle; subsequent commits synchronize documentation. [PR #2](https://github.com/medi-pok/ultron/pull/2) remains open, Ready for Review, and unmerged.
 
 - **Implemented:** Core agent/task domain, lifecycle orchestration, version-1 event envelope, process-local publisher, serialized mutation/event publication, subscriber isolation, bounded failure diagnostics, event payload validation and backward-compatible parameterless orchestrator construction.
 - **Tested:** CircleCI core-tests passed for the latest PR #2 head (job #317). This is a Core test result, not Windows desktop validation.
