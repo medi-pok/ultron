@@ -94,6 +94,29 @@ public sealed class LlamaCppServerProviderTests
                 "researcher", "System", "User")));
     }
 
+    [Fact]
+    public async Task GenerateAsyncAcceptsNullUsageMetadata()
+    {
+        using var client = new HttpClient(new StubHandler(_ =>
+            Task.FromResult(JsonResponse("""
+                {
+                  "model": "qwen-local",
+                  "choices": [{ "message": { "role": "assistant", "content": "Still valid." } }],
+                  "usage": null
+                }
+                """))));
+        using var provider = new LlamaCppServerProvider(
+            new Uri("http://127.0.0.1:8080"), httpClient: client);
+
+        var result = await provider.GenerateAsync(
+            new InferenceRequest("researcher", "System", "User"));
+
+        Assert.Equal("Still valid.", result.Text);
+        Assert.Null(result.PromptTokens);
+        Assert.Null(result.CompletionTokens);
+    }
+
+
     private static HttpResponseMessage JsonResponse(string json) =>
         new(HttpStatusCode.OK)
         {
