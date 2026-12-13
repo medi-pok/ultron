@@ -86,8 +86,91 @@ jobs:
           path: /tmp/ultron-ci
           destination: godot-ci-diagnostics
 
+  windows-x64-export:
+    machine:
+      image: windows-server-2022-gui:current
+      shell: powershell.exe -ExecutionPolicy Bypass
+    resource_class: windows.medium
+    steps:
+      - checkout
+      - run:
+          name: Build and export Godot 4.8 .NET Windows x64 application
+          no_output_timeout: 35m
+          command: |
+            $ErrorActionPreference = "Stop"
+            $workspace = Get-Location
+            $tools = Join-Path $env:USERPROFILE "ultron-godot-tools"
+            $editorZip = Join-Path $env:TEMP "godot-mono-win64.zip"
+            $templatesZip = Join-Path $env:TEMP "godot-mono-templates.tpz"
+            $templatesExtract = Join-Path $env:TEMP "godot-mono-templates"
+            New-Item -ItemType Directory -Force -Path $tools, $templatesExtract | Out-Null
+
+            Write-Host "=== Install .NET 10 SDK ==="
+            $installer = Join-Path $env:TEMP "dotnet-install.ps1"
+            Invoke-WebRequest -Uri "https://dot.net/v1/dotnet-install.ps1" -OutFile $installer
+            $dotnetDir = Join-Path $env:USERPROFILE ".dotnet"
+            & $installer -Channel 10.0 -InstallDir $dotnetDir
+            if ($LASTEXITCODE -ne 0) { throw "Installing .NET 10 failed: $LASTEXITCODE" }
+            $env:DOTNET_ROOT = $dotnetDir
+            $env:PATH = "$dotnetDir;$env:PATH"
+            dotnet --info
+
+            Write-Host "=== Download Godot 4.8 .NET editor and export templates ==="
+            Invoke-WebRequest -Uri "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_win64.zip" -OutFile $editorZip
+            Expand-Archive -LiteralPath $editorZip -DestinationPath $tools -Force
+            $godot = Get-ChildItem -Path $tools -Filter "Godot_v4.8-stable_mono_win64.exe" -Recurse | Select-Object -First 1
+            if (-not $godot) { throw "Godot 4.8 .NET editor executable was not found." }
+
+            Invoke-WebRequest -Uri "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_export_templates.tpz" -OutFile $templatesZip
+            Expand-Archive -LiteralPath $templatesZip -DestinationPath $templatesExtract -Force
+            $templateSource = Join-Path $templatesExtract "templates"
+            if (-not (Test-Path $templateSource)) { throw "The .NET export template archive has no templates directory." }
+            $templateTarget = Join-Path $env:APPDATA "Godot/export_templates/4.8.stable.mono"
+            New-Item -ItemType Directory -Force -Path $templateTarget | Out-Null
+            Copy-Item -Path (Join-Path $templateSource "*") -Destination $templateTarget -Recurse -Force
+
+            Write-Host "=== Restore desktop project ==="
+            dotnet restore src/Ultron.Desktop/Ultron.Desktop.csproj --verbosity minimal
+            if ($LASTEXITCODE -ne 0) { throw "Desktop restore failed: $LASTEXITCODE" }
+
+            Write-Host "=== Import Godot project and build C# solutions ==="
+            & $godot.FullName --headless --editor --path src/Ultron.Desktop --build-solutions --quit --verbose
+            if ($LASTEXITCODE -ne 0) { throw "Godot C# solution build failed: $LASTEXITCODE" }
+
+            Write-Host "=== Build Windows desktop project ==="
+            dotnet build src/Ultron.Desktop/Ultron.Desktop.csproj --configuration Release --no-restore --verbosity minimal
+            if ($LASTEXITCODE -ne 0) { throw "Windows .NET build failed: $LASTEXITCODE" }
+
+            Write-Host "=== Export Windows x64 application ==="
+            $output = Join-Path $workspace "src/Ultron.Desktop/build/windows"
+            New-Item -ItemType Directory -Force -Path $output | Out-Null
+            & $godot.FullName --headless --path src/Ultron.Desktop --export-release "Windows Desktop" "build/windows/ULTRON.exe"
+            if ($LASTEXITCODE -ne 0) { throw "Godot Windows export failed: $LASTEXITCODE" }
+            $exe = Join-Path $output "ULTRON.exe"
+            if (-not (Test-Path $exe)) { throw "Export did not produce ULTRON.exe." }
+            Get-ChildItem -Path $output -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
+
+            Write-Host "=== Verify exported executable startup ==="
+            $process = Start-Process -FilePath $exe -ArgumentList "--headless" -PassThru
+            Start-Sleep -Seconds 8
+            $process.Refresh()
+            if ($process.HasExited -and $process.ExitCode -ne 0) {
+              throw "Exported application exited during startup with code $($process.ExitCode)."
+            }
+            if (-not $process.HasExited) {
+              Stop-Process -Id $process.Id -Force
+              Write-Host "Startup smoke check passed: process remained alive for 8 seconds."
+            } else {
+              Write-Host "Startup smoke check passed: process exited normally with code $($process.ExitCode)."
+            }
+      - store_artifacts:
+          path: src/Ultron.Desktop/build/windows
+          destination: ultron-windows-x64
 workflows:
   core-validation:
     jobs:
       - core-tests
       - godot-headless-build
+      - windows-x64-export:
+          requires:
+            - core-tests
