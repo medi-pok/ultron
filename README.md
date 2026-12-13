@@ -41,7 +41,7 @@ Open `src/Ultron.Desktop/project.godot` with the Godot 4.8 .NET editor to inspec
 
 ## Current verified state — 2026-12-13
 
-The current documentation and event-system work is on branch `feature/agent-team-kaggle`, commit `44f4a25934d0e6f281b25d791ab739e060466aea`, in [PR #2](https://github.com/medi-pok/ultron/pull/2). The PR is open and not merged.
+The current documentation is on branch `feature/agent-team-kaggle`, latest documentation commit `d37c87478434f4c30bb5a758c3c519ee9d549e4c`, in [PR #2](https://github.com/medi-pok/ultron/pull/2). The event-system source reviewed below is from commit `44f4a25934d0e6f281b25d791ab739e060466aea`; the later commit updates Markdown documentation only. The PR is open and not merged.
 
 - **Implemented:** Core agent/task domain, task lifecycle, in-memory coordinator, version-1 event envelope, process-local event publisher, and event publication for agent registration, task submission, assignment and status changes.
 - **Tested:** CircleCI `core-tests` passed for the PR #2 head. This is a Core test result, not Windows desktop validation.
