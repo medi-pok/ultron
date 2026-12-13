@@ -29,7 +29,26 @@ public sealed record UltronEvent(
         string? agentId = null,
         Guid? taskId = null,
         WorkItemStatus? status = null,
-        WorkItemStatus? previousStatus = null) =>
-        new(Guid.NewGuid(), 1, DateTimeOffset.UtcNow, eventType,
+        WorkItemStatus? previousStatus = null)
+    {
+        if (!Enum.IsDefined(eventType))
+            throw new ArgumentOutOfRangeException(nameof(eventType));
+        if (string.IsNullOrWhiteSpace(summary))
+            throw new ArgumentException("Event summary is required.", nameof(summary));
+
+        switch (eventType)
+        {
+            case UltronEventType.AgentRegistered when string.IsNullOrWhiteSpace(agentId) || taskId is not null || status is not null || previousStatus is not null:
+                throw new ArgumentException("AgentRegistered requires an agent ID and no task status fields.");
+            case UltronEventType.TaskSubmitted when taskId is null || status is null || agentId is not null || previousStatus is not null:
+                throw new ArgumentException("TaskSubmitted requires a task ID and status, with no agent or previous status.");
+            case UltronEventType.TaskAssigned when taskId is null || string.IsNullOrWhiteSpace(agentId) || status is null || previousStatus is null:
+                throw new ArgumentException("TaskAssigned requires task, agent, current status, and previous status.");
+            case UltronEventType.TaskStatusChanged when taskId is null || status is null || previousStatus is null:
+                throw new ArgumentException("TaskStatusChanged requires task, current status, and previous status.");
+        }
+
+        return new(Guid.NewGuid(), 1, DateTimeOffset.UtcNow, eventType,
             "core.task-orchestrator", summary, agentId, taskId, status, previousStatus);
+    }
 }
