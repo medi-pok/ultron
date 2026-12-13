@@ -163,8 +163,8 @@ public sealed class UltronEventPublisherTests
 
         await Task.WhenAll(first, second);
         Assert.Equal(2, receivedSummaries.Count);
-        Assert.Contains("'first'", receivedSummaries[0], StringComparison.Ordinal);
-        Assert.Contains("'second'", receivedSummaries[1], StringComparison.Ordinal);
+        Assert.Equal("Task 'first' submitted.", receivedSummaries[0]);
+        Assert.Equal("Task 'second' submitted.", receivedSummaries[1]);
         Assert.Empty(publisher.DrainSubscriberFailures());
     }
 
@@ -203,7 +203,10 @@ public sealed class UltronEventPublisherTests
     {
         public event Action<UltronEvent>? EventPublished;
 
-        public void Publish(UltronEvent item) =>
+        public void Publish(UltronEvent item)
+        {
+            EventPublished?.Invoke(item);
             throw new InvalidOperationException("publisher unavailable");
+        }
     }
 }
