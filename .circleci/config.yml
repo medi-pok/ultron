@@ -29,12 +29,19 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Install Godot runtime dependencies
+          name: Install dependencies and build Godot desktop
           command: |
-            set -euxo pipefail
+            set -Eeuo pipefail
+            mkdir -p /tmp/ultron-ci "$HOME/godot"
+            exec > >(tee -a /tmp/ultron-ci/godot-build.log) 2>&1
+            echo "=== OS ==="
+            cat /etc/os-release
+            echo "=== .NET SDK ==="
+            dotnet --info
+
+            echo "=== Install Godot runtime dependencies ==="
             apt-get update
-            # Debian 13 renamed libasound2 to libasound2t64; Ubuntu/Debian 12 still use libasound2.
-            if apt-cache show libasound2t64 >/dev/null 2>&1; then
+            if apt-cache show libasound2t64 2>/dev/null | grep -q '^Package:'; then
               alsa_package=libasound2t64
             else
               alsa_package=libasound2
@@ -42,21 +49,33 @@ jobs:
             apt-get install -y --no-install-recommends ca-certificates curl unzip \
               libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxrandr2 libxi6 \
               "$alsa_package" libpulse0 libudev1 libxkbcommon0 libwayland-client0 libgl1
-      - run:
-          name: Download Godot 4.8 .NET
-          command: |
-            mkdir -p "$HOME/godot"
-            curl --fail --location --retry 3 "https://downloads.godotengine.org/?version=4.8&flavor=stable&slug=mono_linux_x86_64.zip&platform=linux.64" -o "$HOME/godot-mono.zip"
+
+            echo "=== Download Godot 4.8 .NET ==="
+            curl --fail --show-error --location --retry 3 --retry-all-errors \
+              "https://downloads.godotengine.org/?version=4.8&flavor=stable&slug=mono_linux_x86_64.zip&platform=linux.64" \
+              -o "$HOME/godot-mono.zip"
+            test -s "$HOME/godot-mono.zip"
             unzip -q "$HOME/godot-mono.zip" -d "$HOME/godot"
-            chmod +x "$HOME/godot/Godot_v4.8-stable_mono_linux.x86_64"
-            "$HOME/godot/Godot_v4.8-stable_mono_linux.x86_64" --version
-      - run:
-          name: Import project and compile Godot C# solution
-          command: |
-            "$HOME/godot/Godot_v4.8-stable_mono_linux.x86_64" --headless --editor --path src/Ultron.Desktop --build-solutions --quit
-      - run:
-          name: Build desktop project
-          command: dotnet build src/Ultron.Desktop/Ultron.Desktop.csproj --configuration Release
+            godot_bin="$(find "$HOME/godot" -maxdepth 3 -type f -name 'Godot*linux*' -perm -u+x -print -quit)"
+            if [ -z "$godot_bin" ]; then
+              echo "ERROR: Godot executable not found in downloaded archive"
+              find "$HOME/godot" -maxdepth 3 -type f -print
+              exit 1
+            fi
+            echo "Godot executable: $godot_bin"
+            "$godot_bin" --version
+
+            echo "=== Restore desktop project ==="
+            dotnet restore src/Ultron.Desktop/Ultron.Desktop.csproj --verbosity minimal
+
+            echo "=== Import project and compile Godot C# solution ==="
+            "$godot_bin" --headless --editor --path src/Ultron.Desktop --build-solutions --quit --verbose
+
+            echo "=== Build desktop project ==="
+            dotnet build src/Ultron.Desktop/Ultron.Desktop.csproj --configuration Release --no-restore --verbosity minimal
+      - store_artifacts:
+          path: /tmp/ultron-ci
+          destination: godot-ci-diagnostics
 
 workflows:
   core-validation:
