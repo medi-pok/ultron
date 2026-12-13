@@ -79,8 +79,12 @@ public sealed class TaskOrchestrator
                 ? task : throw new KeyNotFoundException($"Task '{taskId}' was not found.");
     }
 
-    public WorkItem Submit(string title, string description, string createdBy = "user",
-        Guid? parentTaskId = null, int delegationDepth = 0)
+    // Preserve the original three-parameter CLR signature for existing consumers.
+    public WorkItem Submit(string title, string description, string createdBy = "user") =>
+        Submit(title, description, createdBy, null, 0);
+
+    public WorkItem Submit(string title, string description, string createdBy,
+        Guid? parentTaskId, int delegationDepth = 0)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new ArgumentException("Task title is required.", nameof(title));
@@ -96,8 +100,14 @@ public sealed class TaskOrchestrator
             if (parentTaskId is not null)
             {
                 lock (_sync)
-                    if (!_tasks.ContainsKey(parentTaskId.Value))
+                {
+                    if (!_tasks.TryGetValue(parentTaskId.Value, out var parent))
                         throw new KeyNotFoundException($"Parent task '{parentTaskId}' was not found.");
+                    if (delegationDepth != parent.DelegationDepth + 1)
+                        throw new ArgumentException(
+                            "A child task must have a delegation depth exactly one greater than its parent.",
+                            nameof(delegationDepth));
+                }
             }
 
             var item = WorkItem.Create(title, description, createdBy) with
@@ -138,8 +148,12 @@ public sealed class TaskOrchestrator
         }
     }
 
-    public WorkItem Transition(Guid taskId, WorkItemStatus next, string? reason = null,
-        string? resultSummary = null)
+    // Preserve the original three-parameter CLR signature for existing consumers.
+    public WorkItem Transition(Guid taskId, WorkItemStatus next, string? reason = null) =>
+        Transition(taskId, next, reason, null);
+
+    public WorkItem Transition(Guid taskId, WorkItemStatus next, string? reason,
+        string? resultSummary)
     {
         lock (_mutationSync)
         {
