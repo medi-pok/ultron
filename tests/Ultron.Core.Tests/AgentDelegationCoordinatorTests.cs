@@ -73,6 +73,46 @@ public sealed class AgentDelegationCoordinatorTests
                 [new AgentTaskAssignment("researcher", "Child", "Test.")]));
     }
 
+    [Fact]
+    public void ChildTaskMustIncrementItsParentsDelegationDepth()
+    {
+        var orchestrator = CreateOrchestrator(out var parent);
+        var child = orchestrator.Submit(
+            "Child", "Valid depth.", "director", parent.Id, 1);
+
+        Assert.Equal(1, child.DelegationDepth);
+        Assert.Throws<ArgumentException>(() => orchestrator.Submit(
+            "Grandchild with invalid depth", "Depth must be two.", "director", child.Id, 1));
+    }
+
+    [Fact]
+    public void LegacyTaskMutationAndTenFieldDeconstructionSignaturesRemainAvailable()
+    {
+        Assert.NotNull(typeof(TaskOrchestrator).GetMethod(
+            nameof(TaskOrchestrator.Submit),
+            new[] { typeof(string), typeof(string), typeof(string) }));
+        Assert.NotNull(typeof(TaskOrchestrator).GetMethod(
+            nameof(TaskOrchestrator.Transition),
+            new[] { typeof(Guid), typeof(WorkItemStatus), typeof(string) }));
+
+        var orchestrator = new TaskOrchestrator();
+        var task = orchestrator.Submit("Legacy call", "Compatibility check.", "legacy");
+        var (id, title, description, createdBy, createdAt, assignedAgentId,
+            status, attempt, resultSummary, blockReason) = task;
+
+        Assert.Equal(task.Id, id);
+        Assert.Equal(task.Title, title);
+        Assert.Equal(task.Description, description);
+        Assert.Equal("legacy", createdBy);
+        Assert.Equal(task.CreatedAt, createdAt);
+        Assert.Null(assignedAgentId);
+        Assert.Equal(WorkItemStatus.Queued, status);
+        Assert.Equal(0, attempt);
+        Assert.Null(resultSummary);
+        Assert.Null(blockReason);
+    }
+
+
     private static TaskOrchestrator CreateOrchestrator(out WorkItem parent)
     {
         var orchestrator = new TaskOrchestrator();
