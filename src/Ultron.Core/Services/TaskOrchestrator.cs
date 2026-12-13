@@ -5,14 +5,16 @@ using Ultron.Core.Tasks;
 namespace Ultron.Core.Services;
 
 /// <summary>
-/// In-memory orchestration foundation. State-change events are published after
-/// each successful mutation. Persistence and model-backed planning remain separate adapters.
+/// In-memory orchestration foundation. Mutations and their event publication are
+/// serialized so observers receive state-change events in mutation order.
+/// Persistence and model-backed planning remain separate adapters.
 /// </summary>
 public sealed class TaskOrchestrator
 {
     private readonly Dictionary<string, AgentProfile> _agents = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, WorkItem> _tasks = [];
     private readonly object _sync = new();
+    private readonly object _mutationSync = new();
     private readonly IUltronEventPublisher _events;
 
     public TaskOrchestrator(IUltronEventPublisher? events = null) =>
@@ -34,16 +36,19 @@ public sealed class TaskOrchestrator
         if (string.IsNullOrWhiteSpace(profile.Id))
             throw new ArgumentException("Agent ID is required.", nameof(profile));
 
-        lock (_sync)
+        lock (_mutationSync)
         {
-            if (!_agents.TryAdd(profile.Id, profile))
-                throw new InvalidOperationException($"Agent '{profile.Id}' is already registered.");
-        }
+            lock (_sync)
+            {
+                if (!_agents.TryAdd(profile.Id, profile))
+                    throw new InvalidOperationException($"Agent '{profile.Id}' is already registered.");
+            }
 
-        _events.Publish(UltronEvent.Create(
-            UltronEventType.AgentRegistered,
-            $"Agent '{profile.Id}' registered.",
-            agentId: profile.Id));
+            _events.Publish(UltronEvent.Create(
+                UltronEventType.AgentRegistered,
+                $"Agent '{profile.Id}' registered.",
+                agentId: profile.Id));
+        }
     }
 
     public WorkItem Submit(string title, string description, string createdBy = "user")
@@ -53,67 +58,76 @@ public sealed class TaskOrchestrator
         if (string.IsNullOrWhiteSpace(description))
             throw new ArgumentException("Task description is required.", nameof(description));
 
-        var item = WorkItem.Create(title, description, createdBy);
-        lock (_sync) _tasks.Add(item.Id, item);
+        lock (_mutationSync)
+        {
+            var item = WorkItem.Create(title, description, createdBy);
+            lock (_sync) _tasks.Add(item.Id, item);
 
-        _events.Publish(UltronEvent.Create(
-            UltronEventType.TaskSubmitted,
-            $"Task '{item.Title}' submitted.",
-            taskId: item.Id,
-            status: item.Status));
-        return item;
+            _events.Publish(UltronEvent.Create(
+                UltronEventType.TaskSubmitted,
+                $"Task '{item.Title}' submitted.",
+                taskId: item.Id,
+                status: item.Status));
+            return item;
+        }
     }
 
     public WorkItem Assign(Guid taskId, string agentId)
     {
-        WorkItem updated;
-        WorkItemStatus previousStatus;
-        lock (_sync)
+        lock (_mutationSync)
         {
-            if (!_agents.ContainsKey(agentId))
-                throw new KeyNotFoundException($"Agent '{agentId}' is not registered.");
-            if (!_tasks.TryGetValue(taskId, out var current))
-                throw new KeyNotFoundException($"Task '{taskId}' was not found.");
+            WorkItem updated;
+            WorkItemStatus previousStatus;
+            lock (_sync)
+            {
+                if (!_agents.ContainsKey(agentId))
+                    throw new KeyNotFoundException($"Agent '{agentId}' is not registered.");
+                if (!_tasks.TryGetValue(taskId, out var current))
+                    throw new KeyNotFoundException($"Task '{taskId}' was not found.");
 
-            previousStatus = current.Status;
-            updated = TaskStateMachine.Transition(current, WorkItemStatus.Assigned)
-                with { AssignedAgentId = agentId };
-            _tasks[taskId] = updated;
+                previousStatus = current.Status;
+                updated = TaskStateMachine.Transition(current, WorkItemStatus.Assigned)
+                    with { AssignedAgentId = agentId };
+                _tasks[taskId] = updated;
+            }
+
+            _events.Publish(UltronEvent.Create(
+                UltronEventType.TaskAssigned,
+                $"Task '{updated.Title}' assigned to '{agentId}'.",
+                agentId: agentId,
+                taskId: updated.Id,
+                status: updated.Status,
+                previousStatus: previousStatus));
+            return updated;
         }
-
-        _events.Publish(UltronEvent.Create(
-            UltronEventType.TaskAssigned,
-            $"Task '{updated.Title}' assigned to '{agentId}'.",
-            agentId: agentId,
-            taskId: updated.Id,
-            status: updated.Status,
-            previousStatus: previousStatus));
-        return updated;
     }
 
     public WorkItem Transition(Guid taskId, WorkItemStatus next, string? reason = null)
     {
-        WorkItem current;
-        WorkItem updated;
-        lock (_sync)
+        lock (_mutationSync)
         {
-            if (!_tasks.TryGetValue(taskId, out current!))
-                throw new KeyNotFoundException($"Task '{taskId}' was not found.");
-
-            updated = TaskStateMachine.Transition(current, next) with
+            WorkItem current;
+            WorkItem updated;
+            lock (_sync)
             {
-                BlockReason = next == WorkItemStatus.Waiting ? reason : null
-            };
-            _tasks[taskId] = updated;
-        }
+                if (!_tasks.TryGetValue(taskId, out current!))
+                    throw new KeyNotFoundException($"Task '{taskId}' was not found.");
 
-        _events.Publish(UltronEvent.Create(
-            UltronEventType.TaskStatusChanged,
-            $"Task '{updated.Title}' changed from {current.Status} to {updated.Status}.",
-            agentId: updated.AssignedAgentId,
-            taskId: updated.Id,
-            status: updated.Status,
-            previousStatus: current.Status));
-        return updated;
+                updated = TaskStateMachine.Transition(current, next) with
+                {
+                    BlockReason = next == WorkItemStatus.Waiting ? reason : null
+                };
+                _tasks[taskId] = updated;
+            }
+
+            _events.Publish(UltronEvent.Create(
+                UltronEventType.TaskStatusChanged,
+                $"Task '{updated.Title}' changed from {current.Status} to {updated.Status}.",
+                agentId: updated.AssignedAgentId,
+                taskId: updated.Id,
+                status: updated.Status,
+                previousStatus: current.Status));
+            return updated;
+        }
     }
 }
