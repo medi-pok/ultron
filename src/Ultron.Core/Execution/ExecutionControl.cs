@@ -93,15 +93,28 @@ public sealed class ExecutionControl : IDisposable
 
     public void Dispose()
     {
+        TaskCompletionSource signal;
         lock (_sync)
         {
             if (_disposed)
                 return;
 
             _disposed = true;
+            _stopped = true;
+            _paused = false;
+            signal = _resumeSignal;
         }
 
-        _emergencyStop.Dispose();
+        // Release paused waiters before cancelling and disposing the shared token source.
+        signal.TrySetResult();
+        try
+        {
+            _emergencyStop.Cancel();
+        }
+        finally
+        {
+            _emergencyStop.Dispose();
+        }
     }
 
     private static TaskCompletionSource CompletedSignal()
