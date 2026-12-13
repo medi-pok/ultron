@@ -67,6 +67,7 @@ public sealed class TaskOrchestrator
     public WorkItem Assign(Guid taskId, string agentId)
     {
         WorkItem updated;
+        WorkItemStatus previousStatus;
         lock (_sync)
         {
             if (!_agents.ContainsKey(agentId))
@@ -74,6 +75,7 @@ public sealed class TaskOrchestrator
             if (!_tasks.TryGetValue(taskId, out var current))
                 throw new KeyNotFoundException($"Task '{taskId}' was not found.");
 
+            previousStatus = current.Status;
             updated = TaskStateMachine.Transition(current, WorkItemStatus.Assigned)
                 with { AssignedAgentId = agentId };
             _tasks[taskId] = updated;
@@ -85,7 +87,7 @@ public sealed class TaskOrchestrator
             agentId: agentId,
             taskId: updated.Id,
             status: updated.Status,
-            previousStatus: WorkItemStatus.Queued));
+            previousStatus: previousStatus));
         return updated;
     }
 
