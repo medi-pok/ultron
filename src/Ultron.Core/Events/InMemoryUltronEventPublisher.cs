@@ -3,9 +3,12 @@ namespace Ultron.Core.Events;
 /// <summary>
 /// Process-local ordered event publisher. Subscriber failures are retained for
 /// inspection and do not roll back or fail the state mutation that emitted an event.
+/// At most 256 recent subscriber failures are retained.
 /// </summary>
 public sealed class InMemoryUltronEventPublisher : IUltronEventPublisher
 {
+    private const int MaxRecordedFailures = 256;
+
     private readonly object _sync = new();
     private readonly Queue<UltronEvent> _pending = new();
     private readonly Queue<UltronEventSubscriberFailure> _failures = new();
@@ -53,13 +56,17 @@ public sealed class InMemoryUltronEventPublisher : IUltronEventPublisher
                 catch (Exception exception)
                 {
                     lock (_sync)
+                    {
                         _failures.Enqueue(new UltronEventSubscriberFailure(next, exception));
+                        while (_failures.Count > MaxRecordedFailures)
+                            _failures.Dequeue();
+                    }
                 }
             }
         }
     }
 
-    /// <summary>Returns and clears subscriber failures recorded since the previous drain.</summary>
+    /// <summary>Returns and clears the most recent subscriber failures.</summary>
     public IReadOnlyList<UltronEventSubscriberFailure> DrainSubscriberFailures()
     {
         lock (_sync)
