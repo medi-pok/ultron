@@ -15,4 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Ultron.Core/Ultron.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Ultron.Inference.LlamaCpp/Ultron.Inference.LlamaCpp.csproj" />
+  </ItemGroup>
 </Project>
