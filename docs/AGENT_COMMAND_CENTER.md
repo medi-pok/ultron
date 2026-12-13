@@ -1,6 +1,6 @@
 # Agent Command Center — Live Text + Animated View
 
-Status: approved product direction; design specification only. This document does not claim that agent workers, a live event transport, or Kaggle sessions are running.
+Status: M1 Core event contract and process-local publisher implemented on `feature/core-agent-event-system`; automated tests added but not yet executed. No autonomous workers, cross-process event transport, persistence, or Kaggle sessions are running.
 
 ## Goal
 
@@ -52,7 +52,7 @@ The Core event stream is the source of truth. Persist events when the storage la
 
 ## Architecture boundaries
 
-- **Core:** event types, state transitions, validation, in-memory event publisher initially, persistence abstraction.
+- **Core:** versioned event envelope, event publisher interface, process-local publisher, and task/agent lifecycle publication are implemented on the feature branch. Persistence abstraction and cross-process transport remain planned.
 - **Worker adapters:** publish real events from worker lifecycle and tool execution. Each event must identify its source.
 - **Desktop:** subscribe to Core events and update both text feed and world state on the UI thread.
 - **Persistence:** later store event history and task/agent snapshots in SQLite; do not make the UI depend on SQLite directly.
@@ -70,7 +70,7 @@ The Core event stream is the source of truth. Persist events when the storage la
 
 ## Delivery milestones
 
-1. **M1 — Contract and static UI:** define Core event envelope/status model; add Command Center layout with sample data clearly labelled DEMO; add unit tests for state mapping.
+1. **M1 — Core contract:** event envelope, publisher interface, process-local publisher, and lifecycle events are implemented on `feature/core-agent-event-system`; unit tests are added but await CI execution. The static Command Center UI and state-mapping tests remain outstanding.
 2. **M2 — Real in-process events:** connect existing coordinator/task lifecycle to the event publisher; show truthful task changes in the feed and 2D world.
 3. **M3 — Worker adapter:** consume authenticated worker heartbeats, task events, logs, and completion reports; implement reconnect/stale detection.
 4. **M4 — Persistence and replay:** SQLite event history, snapshots, filters, and replay.
