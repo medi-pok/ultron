@@ -11,13 +11,20 @@ namespace Ultron.Core.Services;
 /// </summary>
 public sealed class TaskOrchestrator
 {
+    private const int MaxRecordedPublishFailures = 256;
+
     private readonly Dictionary<string, AgentProfile> _agents = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, WorkItem> _tasks = [];
     private readonly object _sync = new();
     private readonly object _mutationSync = new();
+    private readonly object _publishFailureSync = new();
+    private readonly Queue<UltronEventPublishFailure> _publishFailures = new();
     private readonly IUltronEventPublisher _events;
 
-    public TaskOrchestrator(IUltronEventPublisher? events = null) =>
+    /// <summary>Preserves the original parameterless constructor for binary compatibility.</summary>
+    public TaskOrchestrator() : this(null) { }
+
+    public TaskOrchestrator(IUltronEventPublisher? events) =>
         _events = events ?? new InMemoryUltronEventPublisher();
 
     public IReadOnlyCollection<AgentProfile> Agents
@@ -28,6 +35,20 @@ public sealed class TaskOrchestrator
     public IReadOnlyCollection<WorkItem> Tasks
     {
         get { lock (_sync) return _tasks.Values.ToArray(); }
+    }
+
+    /// <summary>
+    /// Returns and clears publisher failures. The oldest records are discarded when
+    /// the bounded diagnostic queue reaches its capacity.
+    /// </summary>
+    public IReadOnlyList<UltronEventPublishFailure> DrainPublishFailures()
+    {
+        lock (_publishFailureSync)
+        {
+            var failures = _publishFailures.ToArray();
+            _publishFailures.Clear();
+            return failures;
+        }
     }
 
     public void RegisterAgent(AgentProfile profile)
@@ -44,7 +65,7 @@ public sealed class TaskOrchestrator
                     throw new InvalidOperationException($"Agent '{profile.Id}' is already registered.");
             }
 
-            _events.Publish(UltronEvent.Create(
+            PublishSafely(UltronEvent.Create(
                 UltronEventType.AgentRegistered,
                 $"Agent '{profile.Id}' registered.",
                 agentId: profile.Id));
@@ -63,7 +84,7 @@ public sealed class TaskOrchestrator
             var item = WorkItem.Create(title, description, createdBy);
             lock (_sync) _tasks.Add(item.Id, item);
 
-            _events.Publish(UltronEvent.Create(
+            PublishSafely(UltronEvent.Create(
                 UltronEventType.TaskSubmitted,
                 $"Task '{item.Title}' submitted.",
                 taskId: item.Id,
@@ -91,7 +112,7 @@ public sealed class TaskOrchestrator
                 _tasks[taskId] = updated;
             }
 
-            _events.Publish(UltronEvent.Create(
+            PublishSafely(UltronEvent.Create(
                 UltronEventType.TaskAssigned,
                 $"Task '{updated.Title}' assigned to '{agentId}'.",
                 agentId: agentId,
@@ -120,7 +141,7 @@ public sealed class TaskOrchestrator
                 _tasks[taskId] = updated;
             }
 
-            _events.Publish(UltronEvent.Create(
+            PublishSafely(UltronEvent.Create(
                 UltronEventType.TaskStatusChanged,
                 $"Task '{updated.Title}' changed from {current.Status} to {updated.Status}.",
                 agentId: updated.AssignedAgentId,
@@ -130,4 +151,24 @@ public sealed class TaskOrchestrator
             return updated;
         }
     }
+
+    private void PublishSafely(UltronEvent item)
+    {
+        try
+        {
+            _events.Publish(item);
+        }
+        catch (Exception exception)
+        {
+            lock (_publishFailureSync)
+            {
+                _publishFailures.Enqueue(new UltronEventPublishFailure(item, exception));
+                while (_publishFailures.Count > MaxRecordedPublishFailures)
+                    _publishFailures.Dequeue();
+            }
+        }
+    }
 }
+
+/// <summary>A custom publisher failure associated with the committed event.</summary>
+public sealed record UltronEventPublishFailure(UltronEvent Event, Exception Exception);
