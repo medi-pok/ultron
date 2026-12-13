@@ -62,3 +62,15 @@ Status: expanded team architecture documented; autonomous workers are not yet ru
 ## Runtime limitation
 
 The connected GitHub integration can read and modify repository content, create branches, and open pull requests. It does not provide persistent autonomous AI workers by itself. These 12 roles are delegated work definitions, not 12 running processes. A worker runtime, model/tool access, task queue, and secure credentials must be connected before they can execute independently.
+
+## Live Command Center delegation
+
+The synchronized animated + text dashboard is specified in [AGENT_COMMAND_CENTER.md](AGENT_COMMAND_CENTER.md). Add these tasks to the next implementation sprint:
+
+- **A13 — Chief Architect + Core Engineer:** define and test the versioned agent/task event contract and state transitions.
+- **A14 — Godot Client Engineer:** build the Command Center layout, 2D agent stations, state animations, task board, and text feed using clearly labelled demo data until real events are connected.
+- **A15 — QA Automation Engineer:** test event ordering, duplicate delivery, reconnect/stale heartbeat behavior, and consistent UI state mapping.
+- **A16 — Security & Privacy Auditor:** review event/log redaction, export boundaries, and approval-state handling.
+- **A17 — Project Coordinator:** maintain a visible implementation status separating design, implemented, tested, and blocked work.
+
+These are backlog assignments, not active autonomous workers. Do not mark the dashboard live until real coordinator/worker events are connected and verified.
