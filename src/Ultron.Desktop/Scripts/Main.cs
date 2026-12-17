@@ -60,6 +60,7 @@ public partial class Main : Control
     private readonly List<VBoxContainer> _taskListViews = [];
     private readonly List<VBoxContainer> _activityListViews = [];
     private readonly List<Label> _metricValues = [];
+    private readonly List<Label> _pipelineValues = [];
     private readonly List<Label> _modelStatusLabels = [];
     private readonly Dictionary<string, Control> _pages = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Button> _navigationButtons = new(StringComparer.OrdinalIgnoreCase);
@@ -387,6 +388,19 @@ public partial class Main : Control
         AddMetric(metrics, "WAITING / APPROVAL", "0");
         page.AddChild(metrics);
 
+        var pipeline = new GridContainer { Columns = 5, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        pipeline.AddThemeConstantOverride("h_separation", 9);
+        pipeline.AddThemeConstantOverride("v_separation", 9);
+        AddPipelineStage(pipeline, "01  INTAKE");
+        AddPipelineStage(pipeline, "02  DIRECTOR");
+        AddPipelineStage(pipeline, "03  SPECIALISTS");
+        AddPipelineStage(pipeline, "04  INSPECTOR");
+        AddPipelineStage(pipeline, "05  COMPLETED");
+        page.AddChild(SectionPanel(
+            "EXECUTION PIPELINE",
+            "Task counts by assignment stage; values update from Core task records.",
+            pipeline));
+
         var columns = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", 14);
         var left = NewColumn(14);
@@ -588,6 +602,21 @@ public partial class Main : Control
         parent.AddChild(panel);
     }
 
+    private void AddPipelineStage(GridContainer parent, string caption)
+    {
+        var panel = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        panel.AddThemeStyleboxOverride("panel", Flat(new Color("#122338"), Border, 10, 1));
+        var column = NewColumn(4);
+        var margin = Margins(10, 9, 10, 9);
+        panel.AddChild(margin);
+        margin.AddChild(column);
+        column.AddChild(Text(caption, 8, TextMuted, true));
+        var count = Text("0", 22, TextPrimary, true);
+        column.AddChild(count);
+        _pipelineValues.Add(count);
+        parent.AddChild(panel);
+    }
+
     private static Control SectionPanel(string title, string subtitle, Control content)
     {
         var panel = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -643,6 +672,16 @@ public partial class Main : Control
             _metricValues[2].Text = tasks.Count(task => task.Status == WorkItemStatus.Running).ToString();
             _metricValues[3].Text = tasks.Count(task =>
                 task.Status is WorkItemStatus.Waiting or WorkItemStatus.NeedsApproval).ToString();
+        }
+
+        if (_pipelineValues.Count >= 5)
+        {
+            _pipelineValues[0].Text = tasks.Count(task => task.ParentTaskId is null).ToString();
+            _pipelineValues[1].Text = tasks.Count(task => task.AssignedAgentId == "director").ToString();
+            _pipelineValues[2].Text = tasks.Count(task =>
+                task.ParentTaskId is not null && task.AssignedAgentId != "inspector").ToString();
+            _pipelineValues[3].Text = tasks.Count(task => task.AssignedAgentId == "inspector").ToString();
+            _pipelineValues[4].Text = tasks.Count(task => task.Status == WorkItemStatus.Succeeded).ToString();
         }
 
         foreach (var view in _agentCardViews)
