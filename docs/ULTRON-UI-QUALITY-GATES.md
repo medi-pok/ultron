@@ -45,3 +45,31 @@ Real GGUF import/download, VRAM estimation, model switching, independent per-age
 - Feature branch: feat/ultron-command-center-ui
 - Draft PR: medi-pok/ultron#5, stacked on PR #4.
 - PR #4 remains open and unmerged; PR #1 remains untouched.
+
+
+# ULTRON Command Center UI — iterative cycle 3 (10 passes)
+
+## Ten-pass workflow
+
+1. **Re-check the real CI state** — Core tests and Godot headless build passed on commit `ba90af1`; Windows x64 export failed. Do not report the failed export as a pass.
+2. **Inspect the failing job evidence** — attempt to read the CircleCI job detail and artifacts. The available session was redirected to CircleCI's expired-login page, so the exact Windows failure message is not available here.
+3. **Inspect the Windows build script** — review the complete PowerShell export path, .NET setup, Godot acquisition, template extraction, restore/build/export sequence, and status-file gate.
+4. **Check failure-reporting integrity** — verify the script records RUNNING/SUCCESS/FAILED and that CircleCI stores diagnostics before the final status-file gate fails the job.
+5. **Inspect runtime configuration claims** — compare the Models page's loopback-only statement with the actual URI validation in the provider factory.
+6. **Fix endpoint boundary validation** — accept only absolute loopback HTTP(S) endpoints and reject embedded credentials, query strings, and fragments; invalid values leave inference unconfigured.
+7. **Audit keyboard operation** — inspect every shared action-button constructor and enable keyboard focus, not only navigation controls.
+8. **Apply the targeted UI fixes** — commit the provider validation and action-button focus corrections without changing PR #4 or PR #1.
+9. **Re-audit the changed source** — confirm the endpoint validation is present and shared action buttons use focus mode All; retain explicit limitations for unimplemented model management.
+10. **Re-run the release gate** — require fresh Core, Godot headless, Windows export, and Windows GUI interaction results on the new commit. The previous Windows failure remains unresolved until its diagnostic log or a successful rerun establishes the cause.
+
+## Cycle 3 changes
+- Inference endpoints are now restricted to absolute loopback HTTP(S) URIs.
+- Endpoint user-info, query strings, and fragments are rejected so the UI does not silently accept credential-bearing or ambiguous endpoint URLs.
+- Shared action buttons now participate in keyboard focus traversal.
+- No changes were made to PR #4 or PR #1.
+
+## Cycle 3 validation
+- Source-level review confirms the new URI guards and action-button focus setting.
+- The previous commit's Core tests and Godot headless build passed; its Windows x64 export failed.
+- CircleCI's job page required a fresh login in this session, so the exact Windows error could not be retrieved.
+- The new commit must receive its own CI results. No Windows export or GUI runtime success is claimed by this cycle.
