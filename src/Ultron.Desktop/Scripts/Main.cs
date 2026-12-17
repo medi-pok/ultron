@@ -865,6 +865,8 @@ public partial class Main : Control
     {
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (_directorDelegationService is null)
             {
                 _orchestrator.Transition(
@@ -881,6 +883,9 @@ public partial class Main : Control
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            var current = _orchestrator.GetTask(taskId);
+            if (current.Status is WorkItemStatus.Assigned or WorkItemStatus.Running)
+                _orchestrator.Transition(taskId, WorkItemStatus.Cancelled);
             _pendingActivity.Enqueue("Director task cancellation completed.");
         }
         catch (Exception exception)
