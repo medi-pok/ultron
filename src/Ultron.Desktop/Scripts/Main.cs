@@ -154,7 +154,12 @@ public partial class Main : Control
     {
         var endpoint = System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_URL");
         if (string.IsNullOrWhiteSpace(endpoint)
-            || !Uri.TryCreate(endpoint, UriKind.Absolute, out var serverUri))
+            || !Uri.TryCreate(endpoint, UriKind.Absolute, out var serverUri)
+            || !serverUri.IsLoopback
+            || (serverUri.Scheme != Uri.UriSchemeHttp && serverUri.Scheme != Uri.UriSchemeHttps)
+            || !string.IsNullOrEmpty(serverUri.UserInfo)
+            || !string.IsNullOrEmpty(serverUri.Query)
+            || !string.IsNullOrEmpty(serverUri.Fragment))
             return null;
 
         try
@@ -1102,7 +1107,7 @@ public partial class Main : Control
             Text = caption,
             CustomMinimumSize = new Vector2(0, 38),
             SizeFlagsHorizontal = primary ? SizeFlags.ShrinkBegin : SizeFlags.ExpandFill,
-            FocusMode = Control.FocusModeEnum.None
+            FocusMode = Control.FocusModeEnum.All
         };
         button.AddThemeFontSizeOverride("font_size", 10);
         var fill = danger ? new Color("#3a1d2a") : primary ? new Color("#123d51") : new Color("#17263a");
