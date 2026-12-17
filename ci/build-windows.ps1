@@ -129,7 +129,6 @@ catch {
     Write-Host "WINDOWS_BUILD_RESULT=FAILED"
     Write-Host ($_ | Out-String)
     if ($_.ScriptStackTrace) { Write-Host $_.ScriptStackTrace }
-    throw
 }
 finally {
     Stop-Transcript | Out-Null

@@ -313,9 +313,10 @@ public partial class Main : Control
             Text = "  " + name,
             CustomMinimumSize = new Vector2(0, 42),
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            FocusMode = Control.FocusModeEnum.None
+            FocusMode = Control.FocusModeEnum.All
         };
         button.AddThemeFontSizeOverride("font_size", 12);
+        button.AddThemeStyleboxOverride("focus", Flat(new Color("#17283b"), Accent, 8, 2));
         button.Pressed += () => ShowPage(name);
         _navigationButtons[name] = button;
         parent.AddChild(button);
@@ -657,6 +658,7 @@ public partial class Main : Control
                 active ? new Color("#17344a") : new Color("#0d1726"),
                 active ? new Color("#286078") : new Color("#0d1726"), 8, 1));
             pair.Value.AddThemeStyleboxOverride("hover", Flat(new Color("#17283b"), Border, 8, 1));
+            pair.Value.AddThemeStyleboxOverride("focus", Flat(new Color("#17283b"), Accent, 8, 2));
             pair.Value.AddThemeColorOverride("font_color", active ? Accent : TextMuted);
         }
 
@@ -703,7 +705,7 @@ public partial class Main : Control
             PopulateActivityList(list);
 
         var modelLabel = _inferenceProvider is null ? "NOT CONFIGURED" : "ENDPOINT CONFIGURED";
-        var modelColor = _inferenceProvider is null ? Amber : Green;
+        var modelColor = _inferenceProvider is null ? Amber : Accent;
         if (_modelSummary is not null)
         {
             _modelSummary.Text = modelLabel;
@@ -1067,6 +1069,7 @@ public partial class Main : Control
         button.AddThemeStyleboxOverride("hover", Flat(fill.Lightened(0.12f), edge, 8, 2));
         button.AddThemeStyleboxOverride("pressed", Flat(new Color("#0b1726"), edge, 8, 1));
         button.AddThemeStyleboxOverride("disabled", Flat(new Color("#1a2431"), Border, 8, 1));
+        button.AddThemeStyleboxOverride("focus", Flat(fill, Accent, 8, 2));
         button.AddThemeColorOverride("font_color", danger ? Red : primary ? Accent : TextPrimary);
         button.AddThemeColorOverride("font_hover_color", TextPrimary);
         button.AddThemeColorOverride("font_disabled_color", TextMuted);
