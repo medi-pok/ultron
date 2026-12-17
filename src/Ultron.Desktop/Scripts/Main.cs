@@ -73,6 +73,7 @@ public partial class Main : Control
     private Label _modelSummary = null!;
     private double _refreshElapsed;
     private bool _uiReady;
+    private bool _uiDirty = true;
 
     public Main()
     {
@@ -123,13 +124,13 @@ public partial class Main : Control
 
     public override void _Process(double delta)
     {
-        DrainActivity();
+        var activityChanged = DrainActivity();
         _refreshElapsed += delta;
-        if (_refreshElapsed >= 0.35)
+        if (_uiReady && (_uiDirty || activityChanged) && _refreshElapsed >= 0.15)
         {
             _refreshElapsed = 0;
-            if (_uiReady)
-                RefreshInterface();
+            _uiDirty = false;
+            RefreshInterface();
         }
     }
 
@@ -688,8 +689,9 @@ public partial class Main : Control
         {
             var active = FindActiveTask(view.Profile.Id);
             var latest = FindLatestAgentTask(view.Profile.Id);
-            view.StateLabel.Text = GetAgentState(active);
-            view.StateLabel.AddThemeColorOverride("font_color", GetAgentColor(active));
+            var displayedTask = active ?? latest;
+            view.StateLabel.Text = GetAgentState(displayedTask);
+            view.StateLabel.AddThemeColorOverride("font_color", GetAgentColor(displayedTask));
             view.TaskLabel.Text = latest is null
                 ? "No task history"
                 : $"{latest.Title}  ·  {latest.Status.ToString().ToUpperInvariant()}";
@@ -725,6 +727,7 @@ public partial class Main : Control
         _emergencyStopButton.Disabled = _executionControl.IsEmergencyStopped;
         if (_executionControl.IsEmergencyStopped)
             _emergencyStopButton.Text = "STOP LATCHED";
+        _uiDirty = false;
     }
 
     private static void PopulateTaskList(VBoxContainer container, IReadOnlyCollection<WorkItem> allTasks)
@@ -752,6 +755,16 @@ public partial class Main : Control
             status.HorizontalAlignment = HorizontalAlignment.Right;
             row.AddChild(status);
             container.AddChild(row);
+
+            var detail = !string.IsNullOrWhiteSpace(task.BlockReason)
+                ? task.BlockReason
+                : task.ResultSummary;
+            if (!string.IsNullOrWhiteSpace(detail))
+            {
+                var detailLabel = Text(detail, 9, TextMuted);
+                detailLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                container.AddChild(detailLabel);
+            }
         }
     }
 
@@ -878,8 +891,10 @@ public partial class Main : Control
 
     private void CancelLatestTask()
     {
+        // Cancel the newest top-level request, not an individual delegated child.
+        // The root CancellationTokenSource is linked to Director and specialist work.
         var task = _orchestrator.Tasks
-            .Where(item => IsUnresolved(item.Status))
+            .Where(item => item.ParentTaskId is null && IsUnresolved(item.Status))
             .OrderByDescending(item => item.CreatedAt)
             .FirstOrDefault();
 
@@ -918,14 +933,19 @@ public partial class Main : Control
 
     private void AddActivity(string message) => _pendingActivity.Enqueue(message);
 
-    private void DrainActivity()
+    private bool DrainActivity()
     {
+        var changed = false;
         while (_pendingActivity.TryDequeue(out var message))
         {
+            changed = true;
             _activityFeed.Enqueue($"{DateTime.Now:HH:mm:ss}  {message}");
             while (_activityFeed.Count > 10)
                 _activityFeed.Dequeue();
         }
+        if (changed)
+            _uiDirty = true;
+        return changed;
     }
 
     private WorkItem? FindActiveTask(string agentId) =>
