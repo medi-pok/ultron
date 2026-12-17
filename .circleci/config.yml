@@ -120,3 +120,4 @@ workflows:
       - windows-x64-export:
           requires:
             - core-tests
+            - godot-headless-build
