@@ -473,6 +473,11 @@ public partial class Main : Control
         _taskStatusFilter.AddItem("COMPLETED");
         _taskStatusFilter.AddItem("FAILED / CANCELLED");
         _taskStatusFilter.Select(0);
+        _taskStatusFilter.AddThemeFontSizeOverride("font_size", 10);
+        _taskStatusFilter.AddThemeStyleboxOverride("normal", Flat(SurfaceRaised, Border, 8, 1));
+        _taskStatusFilter.AddThemeStyleboxOverride("hover", Flat(SurfaceRaised.Lightened(0.08f), Border, 8, 1));
+        _taskStatusFilter.AddThemeStyleboxOverride("focus", Flat(SurfaceRaised, Accent, 8, 2));
+        _taskStatusFilter.AddThemeColorOverride("font_color", TextPrimary);
         _taskStatusFilter.ItemSelected += _ => _uiDirty = true;
         filterRow.AddChild(_taskStatusFilter);
         page.AddChild(filterRow);
@@ -773,7 +778,9 @@ public partial class Main : Control
             .Take(view.IsTaskBoard ? 100 : 8).ToArray();
         if (tasks.Length == 0)
         {
-            container.AddChild(Text("No tasks submitted yet.", 10, TextMuted));
+            container.AddChild(Text(
+                view.IsTaskBoard ? "No task records match this filter." : "No tasks submitted yet.",
+                10, TextMuted));
             return;
         }
 
