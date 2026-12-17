@@ -1,0 +1,144 @@
+name: ULTRON Validation
+
+on:
+  pull_request:
+    branches:
+      - main
+      - fix/pr1-main-integration
+  push:
+    branches:
+      - feat/ultron-command-center-ui
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ultron-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-tests:
+    name: Core tests (.NET 10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
+
+      - name: Run tests
+        run: dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj --configuration Release --no-restore --logger "trx;LogFileName=ultron-core-tests.trx"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ultron-core-test-results
+          path: tests/Ultron.Core.Tests/TestResults/
+          if-no-files-found: ignore
+
+  godot-headless-build:
+    name: Godot 4.8 headless build (.NET 10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Godot runtime dependencies
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ca-certificates curl unzip \
+            libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxrandr2 libxi6 \
+            libasound2t64 libpulse0 libudev1 libxkbcommon0 libwayland-client0 libgl1
+
+      - name: Download Godot 4.8 Mono
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$HOME/godot"
+          curl --fail --show-error --location --retry 3 --retry-all-errors \
+            "https://downloads.godotengine.org/?version=4.8&flavor=mono_linux_x86_64.zip&platform=linux.64" \
+            -o "$HOME/godot-mono.zip"
+          test -s "$HOME/godot-mono.zip"
+          unzip -q "$HOME/godot-mono.zip" -d "$HOME/godot"
+          GODOT_BIN="$(find "$HOME/godot" -maxdepth 3 -type f -name 'Godot*linux*' -perm -u+x -print -quit)"
+          if [ -z "$GODOT_BIN" ]; then
+            echo "Godot executable not found in downloaded archive"
+            find "$HOME/godot" -maxdepth 3 -type f -print
+            exit 1
+          fi
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+          "$GODOT_BIN" --version
+
+      - name: Restore desktop project
+        run: dotnet restore src/Ultron.Desktop/Ultron.Desktop.csproj --verbosity minimal
+
+      - name: Build Godot C# solution
+        run: '"$GODOT_BIN" --headless --editor --path src/Ultron.Desktop --build-solutions --quit --verbose'
+        shell: bash
+
+      - name: Build desktop project
+        run: dotnet build src/Ultron.Desktop/Ultron.Desktop.csproj --configuration Release --no-restore --verbosity minimal
+
+  windows-x64-export:
+    name: Windows x64 export and startup smoke test
+    runs-on: windows-2022
+    timeout-minutes: 60
+    # Run independently: Linux runner outages must not suppress Windows validation.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build and export ULTRON
+        shell: powershell
+        run: ./ci/build-windows.ps1
+
+      - name: Upload Windows diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ultron-windows-diagnostics
+          path: ci-diagnostics/
+          if-no-files-found: warn
+
+      - name: Upload Windows x64 build
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ultron-windows-x64
+          path: src/Ultron.Desktop/build/windows/
+          if-no-files-found: error
+
+      - name: Enforce export status
+        if: always()
+        shell: powershell
+        run: |
+          $statusPath = "ci-diagnostics/build-status.txt"
+          if (-not (Test-Path $statusPath)) {
+            throw "Build status file was not created. Inspect the Windows build logs."
+          }
+          $status = (Get-Content $statusPath -Raw).Trim()
+          if ($status -ne "SUCCESS") {
+            throw "Windows export did not report SUCCESS. Inspect uploaded diagnostics."
+          }

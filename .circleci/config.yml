@@ -61,7 +61,7 @@ jobs:
 
             echo "=== Download Godot 4.8 .NET ==="
             curl --fail --show-error --location --retry 3 --retry-all-errors \
-              "https://downloads.godotengine.org/?version=4.8&flavor=stable&slug=mono_linux_x86_64.zip&platform=linux.64" \
+              "https://downloads.godotengine.org/?version=4.8&flavor=mono_linux_x86_64.zip&platform=linux.64" \
               -o "$HOME/godot-mono.zip"
             test -s "$HOME/godot-mono.zip"
             unzip -q "$HOME/godot-mono.zip" -d "$HOME/godot"
@@ -118,5 +118,3 @@ workflows:
       - core-tests
       - godot-headless-build
       - windows-x64-export:
-          requires:
-            - core-tests
