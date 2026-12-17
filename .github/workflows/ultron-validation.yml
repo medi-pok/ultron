@@ -21,6 +21,7 @@ jobs:
   core-tests:
     name: Core tests (.NET 10)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,6 +48,7 @@ jobs:
   godot-headless-build:
     name: Godot 4.8 headless build (.NET 10)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -71,7 +73,7 @@ jobs:
           set -Eeuo pipefail
           mkdir -p "$HOME/godot"
           curl --fail --show-error --location --retry 3 --retry-all-errors \
-            "https://downloads.godotengine.org/?version=4.8&flavor=stable&slug=mono_linux_x86_64.zip&platform=linux.64" \
+            "https://downloads.godotengine.org/?version=4.8&flavor=mono_linux_x86_64.zip&platform=linux.64" \
             -o "$HOME/godot-mono.zip"
           test -s "$HOME/godot-mono.zip"
           unzip -q "$HOME/godot-mono.zip" -d "$HOME/godot"
@@ -97,9 +99,8 @@ jobs:
   windows-x64-export:
     name: Windows x64 export and startup smoke test
     runs-on: windows-2022
-    needs:
-      - core-tests
-      - godot-headless-build
+    timeout-minutes: 60
+    # Run independently: Linux runner outages must not suppress Windows validation.
     steps:
       - name: Checkout
         uses: actions/checkout@v4
