@@ -19,8 +19,7 @@ public partial class Main : Control
     private sealed record AgentCardView(
         AgentProfile Profile,
         Label StateLabel,
-        Label TaskLabel,
-        PanelContainer Card);
+        Label TaskLabel);
 
     private sealed class InferenceUnavailableHandler(AgentRole role, string reason) : IAgentTaskHandler
     {
@@ -53,7 +52,6 @@ public partial class Main : Control
     private readonly ExecutionControl _executionControl = new();
     private readonly IInferenceProvider? _inferenceProvider;
     private readonly TaskExecutionEngine _executionEngine;
-    private readonly AgentDelegationCoordinator _delegationCoordinator;
     private readonly DirectorDelegationService? _directorDelegationService;
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _taskCancellations = new();
     private readonly ConcurrentQueue<string> _pendingActivity = new();
@@ -69,10 +67,9 @@ public partial class Main : Control
     private VBoxContainer _pageHost = null!;
     private TextEdit _taskBriefInput = null!;
     private Button _pauseButton = null!;
+    private Button _emergencyStopButton = null!;
     private Label _headerStatus = null!;
     private Label _modelSummary = null!;
-    private string _selectedPage = "Overview";
-    private int _taskNumber;
     private double _refreshElapsed;
     private bool _uiReady;
 
@@ -84,7 +81,7 @@ public partial class Main : Control
             _policy,
             CreateSpecialistHandlers(_inferenceProvider),
             _executionControl);
-        _delegationCoordinator = new AgentDelegationCoordinator(
+        var delegationCoordinator = new AgentDelegationCoordinator(
             _orchestrator,
             _executionEngine,
             _policy);
@@ -93,7 +90,7 @@ public partial class Main : Control
         {
             _directorDelegationService = new DirectorDelegationService(
                 new InferenceDirectorTaskPlanner(_inferenceProvider),
-                _delegationCoordinator,
+                delegationCoordinator,
                 _orchestrator,
                 _policy);
         }
@@ -192,6 +189,7 @@ public partial class Main : Control
             SizeFlagsVertical = SizeFlags.ExpandFill
         };
         shell.AddThemeConstantOverride("separation", 0);
+        shell.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(shell);
         shell.AddChild(BuildTopBar());
 
@@ -298,9 +296,9 @@ public partial class Main : Control
         _pauseButton = ActionButton("PAUSE DISPATCH", false);
         _pauseButton.Pressed += ToggleDispatchPause;
         controls.AddChild(_pauseButton);
-        var stopButton = ActionButton("EMERGENCY STOP", true);
-        stopButton.Pressed += TriggerEmergencyStop;
-        controls.AddChild(stopButton);
+        _emergencyStopButton = ActionButton("EMERGENCY STOP", true);
+        _emergencyStopButton.Pressed += TriggerEmergencyStop;
+        controls.AddChild(_emergencyStopButton);
         column.AddChild(controls);
         column.AddChild(Text("ULTRON DESKTOP  /  0.2", 9, new Color("#61758e")));
         return sidebar;
@@ -571,7 +569,7 @@ public partial class Main : Control
         var currentTask = Text("No active assignment", 10, TextMuted);
         currentTask.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(currentTask);
-        _agentCardViews.Add(new AgentCardView(agent, state, currentTask, card));
+        _agentCardViews.Add(new AgentCardView(agent, state, currentTask));
         return card;
     }
 
@@ -619,7 +617,6 @@ public partial class Main : Control
         if (!_pages.TryGetValue(name, out var selected))
             return;
 
-        _selectedPage = name;
         foreach (var pair in _pages)
             pair.Value.Visible = pair.Key.Equals(name, StringComparison.OrdinalIgnoreCase);
 
@@ -686,6 +683,9 @@ public partial class Main : Control
             _executionControl.IsEmergencyStopped ? Red : _executionControl.IsPaused ? Amber : Green);
         _pauseButton.Text = _executionControl.IsPaused ? "RESUME DISPATCH" : "PAUSE DISPATCH";
         _pauseButton.Disabled = _executionControl.IsEmergencyStopped;
+        _emergencyStopButton.Disabled = _executionControl.IsEmergencyStopped;
+        if (_executionControl.IsEmergencyStopped)
+            _emergencyStopButton.Text = "STOP LATCHED";
     }
 
     private static void PopulateTaskList(VBoxContainer container, IReadOnlyCollection<WorkItem> allTasks)
@@ -702,7 +702,10 @@ public partial class Main : Control
         {
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 10);
-            var title = Text(task.Title, 10, TextPrimary);
+            var assignedTo = string.IsNullOrWhiteSpace(task.AssignedAgentId)
+                ? "UNASSIGNED"
+                : task.AssignedAgentId.ToUpperInvariant();
+            var title = Text($"{task.Title}  ·  {assignedTo}", 10, TextPrimary);
             title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             row.AddChild(title);
@@ -746,7 +749,6 @@ public partial class Main : Control
             return;
         }
 
-        _taskNumber++;
         var title = brief.Length > 64 ? brief[..61] + "..." : brief;
         var task = _orchestrator.Submit(title, brief, "operator");
         _orchestrator.Assign(task.Id, "director");
