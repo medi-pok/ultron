@@ -21,6 +21,8 @@ public partial class Main : Control
         Label StateLabel,
         Label TaskLabel);
 
+    private sealed record TaskListView(VBoxContainer Container, bool IsTaskBoard);
+
     private sealed class InferenceUnavailableHandler(AgentRole role, string reason) : IAgentTaskHandler
     {
         public AgentRole Role { get; } = role;
@@ -57,7 +59,7 @@ public partial class Main : Control
     private readonly ConcurrentQueue<string> _pendingActivity = new();
     private readonly Queue<string> _activityFeed = new();
     private readonly List<AgentCardView> _agentCardViews = [];
-    private readonly List<VBoxContainer> _taskListViews = [];
+    private readonly List<TaskListView> _taskListViews = [];
     private readonly List<VBoxContainer> _activityListViews = [];
     private readonly List<Label> _metricValues = [];
     private readonly List<Label> _pipelineValues = [];
@@ -67,6 +69,7 @@ public partial class Main : Control
 
     private VBoxContainer _pageHost = null!;
     private TextEdit _taskBriefInput = null!;
+    private OptionButton _taskStatusFilter = null!;
     private Button _pauseButton = null!;
     private Button _emergencyStopButton = null!;
     private Label _headerStatus = null!;
@@ -400,7 +403,7 @@ public partial class Main : Control
         AddPipelineStage(pipeline, "05  COMPLETED");
         page.AddChild(SectionPanel(
             "EXECUTION PIPELINE",
-            "Task counts by assignment stage; values update from Core task records.",
+            "Counts show records that reached each stage; stages can overlap as a request progresses.",
             pipeline));
 
         var columns = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -413,7 +416,7 @@ public partial class Main : Control
             "Six specialist profiles with live Core task state.",
             CreateAgentGrid(3)));
         var overviewTasks = NewColumn(8);
-        _taskListViews.Add(overviewTasks);
+        _taskListViews.Add(new TaskListView(overviewTasks, false));
         left.AddChild(SectionPanel("RECENT TASKS", "Latest work and its current status.", overviewTasks));
         columns.AddChild(left);
 
@@ -456,9 +459,27 @@ public partial class Main : Control
         page.AddChild(PageHeader(
             "Task Operations",
             "Inspect queued, assigned, running, waiting, approval and completed work."));
+        var filterRow = new HBoxContainer();
+        filterRow.AddThemeConstantOverride("separation", 10);
+        filterRow.AddChild(Text("SHOW", 9, TextMuted, true));
+        _taskStatusFilter = new OptionButton
+        {
+            CustomMinimumSize = new Vector2(210, 36),
+            FocusMode = Control.FocusModeEnum.All
+        };
+        _taskStatusFilter.AddItem("ALL TASKS");
+        _taskStatusFilter.AddItem("ACTIVE");
+        _taskStatusFilter.AddItem("WAITING / APPROVAL");
+        _taskStatusFilter.AddItem("COMPLETED");
+        _taskStatusFilter.AddItem("FAILED / CANCELLED");
+        _taskStatusFilter.Select(0);
+        _taskStatusFilter.ItemSelected += _ => _uiDirty = true;
+        filterRow.AddChild(_taskStatusFilter);
+        page.AddChild(filterRow);
+
         var taskList = NewColumn(9);
-        _taskListViews.Add(taskList);
-        page.AddChild(SectionPanel("TASK REGISTER", "Source: TaskOrchestrator in this application session.", taskList));
+        _taskListViews.Add(new TaskListView(taskList, true));
+        page.AddChild(SectionPanel("TASK REGISTER", "Source: TaskOrchestrator in this application session. Up to 100 most recent matching records.", taskList));
         page.AddChild(Text(
             "WAITING means a provider or dependency is unavailable. NEEDS APPROVAL means an operator decision is required. No simulated completion is displayed.",
             10, TextMuted));
@@ -732,10 +753,24 @@ public partial class Main : Control
         _uiDirty = false;
     }
 
-    private static void PopulateTaskList(VBoxContainer container, IReadOnlyCollection<WorkItem> allTasks)
+    private void PopulateTaskList(TaskListView view, IReadOnlyCollection<WorkItem> allTasks)
     {
+        var container = view.Container;
         ClearChildren(container);
-        var tasks = allTasks.OrderByDescending(task => task.CreatedAt).Take(8).ToArray();
+        IEnumerable<WorkItem> filtered = allTasks;
+        if (view.IsTaskBoard)
+        {
+            filtered = _taskStatusFilter.Selected switch
+            {
+                1 => filtered.Where(task => task.Status is WorkItemStatus.Queued or WorkItemStatus.Planned or WorkItemStatus.Assigned or WorkItemStatus.Running),
+                2 => filtered.Where(task => task.Status is WorkItemStatus.Waiting or WorkItemStatus.NeedsApproval),
+                3 => filtered.Where(task => task.Status == WorkItemStatus.Succeeded),
+                4 => filtered.Where(task => task.Status is WorkItemStatus.Failed or WorkItemStatus.Cancelled),
+                _ => filtered
+            };
+        }
+        var tasks = filtered.OrderByDescending(task => task.CreatedAt)
+            .Take(view.IsTaskBoard ? 100 : 8).ToArray();
         if (tasks.Length == 0)
         {
             container.AddChild(Text("No tasks submitted yet.", 10, TextMuted));
