@@ -98,13 +98,24 @@ try {
         throw "Godot .NET solution was not created at the required path: $solution"
     }
 
-    dotnet sln $solution add --include-references $desktopProject
-    if ($LASTEXITCODE -ne 0) { throw "Adding desktop project references to the Godot solution failed with exit code $LASTEXITCODE" }
+    $requiredProjects = @(
+        @{ Name = "Ultron.Desktop.csproj"; Path = $desktopProject },
+        @{ Name = "Ultron.Core.csproj"; Path = (Join-Path $workspace "src\Ultron.Core\Ultron.Core.csproj") },
+        @{ Name = "Ultron.Inference.LlamaCpp.csproj"; Path = (Join-Path $workspace "src\Ultron.Inference.LlamaCpp\Ultron.Inference.LlamaCpp.csproj") }
+    )
     $solutionProjects = @(& dotnet sln $solution list)
-    if ($LASTEXITCODE -ne 0) { throw "Could not validate Godot solution contents." }
-    foreach ($requiredProject in @("Ultron.Desktop.csproj", "Ultron.Core.csproj", "Ultron.Inference.LlamaCpp.csproj")) {
-        if (-not ($solutionProjects -match [regex]::Escape($requiredProject))) {
-            throw "Godot solution is missing required project: $requiredProject"
+    if ($LASTEXITCODE -ne 0) { throw "Could not inspect the Godot solution contents." }
+    foreach ($requiredProject in $requiredProjects) {
+        if (-not ($solutionProjects -match [regex]::Escape($requiredProject.Name))) {
+            dotnet sln $solution add $requiredProject.Path
+            if ($LASTEXITCODE -ne 0) { throw "Adding $($requiredProject.Name) to the Godot solution failed with exit code $LASTEXITCODE" }
+            $solutionProjects = @(& dotnet sln $solution list)
+            if ($LASTEXITCODE -ne 0) { throw "Could not re-check the Godot solution after adding $($requiredProject.Name)." }
+        }
+    }
+    foreach ($requiredProject in $requiredProjects) {
+        if (-not ($solutionProjects -match [regex]::Escape($requiredProject.Name))) {
+            throw "Godot solution is missing required project: $($requiredProject.Name)"
         }
     }
     Write-Host "Validated Godot solution: $solution"
