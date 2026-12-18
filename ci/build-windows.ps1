@@ -28,8 +28,15 @@ try {
         $installer = Join-Path $env:TEMP "dotnet-install.ps1"
         Invoke-WebRequest -Uri "https://dot.net/v1/dotnet-install.ps1" -OutFile $installer -UseBasicParsing
         $dotnetDir = Join-Path $env:USERPROFILE ".dotnet"
-        & $installer -Channel 10.0 -InstallDir $dotnetDir -NoPath
-        if ($LASTEXITCODE -ne 0) { throw ".NET 10 installation failed with exit code $LASTEXITCODE" }
+        & $installer -Channel 10 -InstallDir $dotnetDir -NoPath
+        $dotnetExe = Join-Path $dotnetDir "dotnet.exe"
+        if (-not (Test-Path -LiteralPath $dotnetExe)) {
+            throw ".NET 10 installation did not produce dotnet.exe at $dotnetExe"
+        }
+        $installedSdks = @(& $dotnetExe --list-sdks)
+        if ($LASTEXITCODE -ne 0 -or -not ($installedSdks -match '^10\\.0\\.')) {
+            throw ".NET 10 SDK installation could not be verified."
+        }
         $env:DOTNET_ROOT = $dotnetDir
         $env:PATH = "$dotnetDir;$env:PATH"
     }
@@ -129,6 +136,7 @@ catch {
     Write-Host "WINDOWS_BUILD_RESULT=FAILED"
     Write-Host ($_ | Out-String)
     if ($_.ScriptStackTrace) { Write-Host $_.ScriptStackTrace }
+    throw
 }
 finally {
     Stop-Transcript | Out-Null
