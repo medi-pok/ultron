@@ -1,0 +1,34 @@
+version: 0.1.{build}
+image: Visual Studio 2022
+
+# AppVeyor's free Open Source tier permits one hosted job at a time.
+# Keep this job serial: Core tests, then the Windows x64 export gate.
+build: off
+test: off
+clone_depth: 50
+skip_tags: true
+
+environment:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+cache:
+  - '%USERPROFILE%\.nuget\packages -> **\*.csproj'
+
+build_script:
+  - ps: |
+      dotnet --info
+      dotnet test .\tests\Ultron.Core.Tests\Ultron.Core.Tests.csproj --configuration Release --logger "trx;LogFileName=ultron-core-tests.trx"
+      if ($LASTEXITCODE -ne 0) { throw "ULTRON Core tests failed with exit code $LASTEXITCODE" }
+  - ps: |
+      .\ci\build-windows.ps1
+      $statusPath = ".\ci-diagnostics\build-status.txt"
+      if (-not (Test-Path $statusPath)) { throw "Windows build status file was not created." }
+      $status = (Get-Content $statusPath -Raw).Trim()
+      if ($status -ne "SUCCESS") { throw "Windows export failed. Inspect ci-diagnostics/windows-build.log." }
+
+artifacts:
+  - path: src\Ultron.Desktop\build\windows\**
+    name: ULTRON-Windows-x64
+  - path: ci-diagnostics\**
+    name: ULTRON-build-diagnostics
