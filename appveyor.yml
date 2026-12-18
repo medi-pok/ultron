@@ -32,3 +32,5 @@ artifacts:
     name: ULTRON-Windows-x64
   - path: ci-diagnostics\**
     name: ULTRON-build-diagnostics
+  - path: tests\Ultron.Core.Tests\TestResults\**
+    name: ULTRON-core-test-results
