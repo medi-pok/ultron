@@ -20,7 +20,7 @@ build_script:
       $ErrorActionPreference = "Stop"
       $dotnetDir = Join-Path $env:USERPROFILE ".dotnet"
       $dotnetExe = Join-Path $dotnetDir "dotnet.exe"
-      $requiredSdk = Join-Path $dotnetDir "sdk\\10.0.100"
+      $requiredSdk = Join-Path $dotnetDir "sdk\10.0.100"
       if (-not (Test-Path -LiteralPath $requiredSdk)) {
           Write-Host "Installing the repository-pinned .NET 10 SDK."
           $installer = Join-Path $env:TEMP "dotnet-install.ps1"
