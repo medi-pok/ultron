@@ -33,7 +33,10 @@ if command -v apt-get >/dev/null 2>&1 && [[ "$(id -u)" == "0" ]]; then
   apt-get update
   apt-get install -y --no-install-recommends ca-certificates curl unzip \
     libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxrandr2 libxi6 \
-    libasound2t64 libpulse0 libudev1 libxkbcommon0 libwayland-client0 libgl1
+    libpulse0 libudev1 libxkbcommon0 libwayland-client0 libgl1
+  if ! apt-get install -y --no-install-recommends libasound2t64; then
+    apt-get install -y --no-install-recommends libasound2
+  fi
 else
   echo "NOTE: Skipping apt dependency installation; this environment must already provide Godot runtime libraries."
 fi
