@@ -1,4 +1,8 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Ultron.Desktop.Bootstrap;
 using Godot;
 using Ultron.Core.AI;
 using Ultron.Core.Agents;
@@ -49,9 +53,11 @@ public partial class Main : Control
     private static readonly Color Amber = new("#f4bd62");
     private static readonly Color Red = new("#ff7185");
 
-    private readonly TaskOrchestrator _orchestrator = new();
-    private readonly AutonomyPolicy _policy = new();
-    private readonly ExecutionControl _executionControl = new();
+    private readonly IHost _host;
+    private readonly ILogger<Main> _logger;
+    private readonly TaskOrchestrator _orchestrator;
+    private readonly AutonomyPolicy _policy;
+    private readonly ExecutionControl _executionControl;
     private readonly IInferenceProvider? _inferenceProvider;
     private readonly TaskExecutionEngine _executionEngine;
     private readonly DirectorDelegationService? _directorDelegationService;
@@ -80,29 +86,21 @@ public partial class Main : Control
 
     public Main()
     {
-        _inferenceProvider = CreateInferenceProvider();
-        _executionEngine = new TaskExecutionEngine(
-            _orchestrator,
-            _policy,
-            CreateSpecialistHandlers(_inferenceProvider),
-            _executionControl);
-        var delegationCoordinator = new AgentDelegationCoordinator(
-            _orchestrator,
-            _executionEngine,
-            _policy);
-
-        if (_inferenceProvider is not null)
-        {
-            _directorDelegationService = new DirectorDelegationService(
-                new InferenceDirectorTaskPlanner(_inferenceProvider),
-                delegationCoordinator,
-                _orchestrator,
-                _policy);
-        }
+        _host = UltronHostFactory.Build();
+        var services = _host.Services;
+        _logger = services.GetRequiredService<ILogger<Main>>();
+        _orchestrator = services.GetRequiredService<TaskOrchestrator>();
+        _policy = services.GetRequiredService<AutonomyPolicy>();
+        _executionControl = services.GetRequiredService<ExecutionControl>();
+        _inferenceProvider = services.GetService<IInferenceProvider>();
+        _executionEngine = services.GetRequiredService<TaskExecutionEngine>();
+        _directorDelegationService = services.GetService<DirectorDelegationService>();
     }
 
     public override void _Ready()
     {
+        _host.StartAsync().GetAwaiter().GetResult();
+        _logger.LogInformation("ULTRON application host started. InferenceConfigured={InferenceConfigured}", _inferenceProvider is not null);
         GetWindow().Title = "ULTRON | Personal AI Command Center";
         GetWindow().Size = new Vector2I(1600, 1000);
         GetWindow().MinSize = new Vector2I(1120, 720);
@@ -147,41 +145,10 @@ public partial class Main : Control
         }
 
         _orchestrator.TaskChanged -= OnTaskChanged;
-        _executionControl.Dispose();
+        try { _host.StopAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult(); }
+        catch (Exception exception) { _logger.LogError(exception, "Application host shutdown did not complete cleanly."); }
+        _host.Dispose();
     }
-
-    private static IInferenceProvider? CreateInferenceProvider()
-    {
-        var endpoint = System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_URL");
-        if (string.IsNullOrWhiteSpace(endpoint)
-            || !Uri.TryCreate(endpoint, UriKind.Absolute, out var serverUri)
-            || !serverUri.IsLoopback
-            || (serverUri.Scheme != Uri.UriSchemeHttp && serverUri.Scheme != Uri.UriSchemeHttps)
-            || !string.IsNullOrEmpty(serverUri.UserInfo)
-            || !string.IsNullOrEmpty(serverUri.Query)
-            || !string.IsNullOrEmpty(serverUri.Fragment))
-            return null;
-
-        try
-        {
-            var modelId = System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_MODEL");
-            return new LlamaCppServerProvider(
-                serverUri,
-                string.IsNullOrWhiteSpace(modelId) ? "local-model" : modelId);
-        }
-        catch (ArgumentException)
-        {
-            return null;
-        }
-    }
-
-    private static IReadOnlyList<IAgentTaskHandler> CreateSpecialistHandlers(IInferenceProvider? provider) =>
-        AgentSpecialtyCatalog.All.Select(specialty =>
-            provider is null
-                ? (IAgentTaskHandler)new InferenceUnavailableHandler(
-                    specialty.Role,
-                    "No valid local llama.cpp server is configured. Set ULTRON_LLAMACPP_URL to a loopback address.")
-                : new InferenceTaskHandler(specialty.Role, provider)).ToArray();
 
     private void RegisterAgent(string id, string name, AgentRole role)
     {
@@ -890,6 +857,7 @@ public partial class Main : Control
         }
         catch (Exception exception)
         {
+            _logger.LogError(exception, "Director task {TaskId} failed unexpectedly.", taskId);
             _pendingActivity.Enqueue($"Director execution failed: {exception.Message}");
         }
         finally
@@ -985,7 +953,11 @@ public partial class Main : Control
     private void OnTaskChanged(WorkItem task) =>
         _pendingActivity.Enqueue($"{task.Title}  →  {task.Status.ToString().ToUpperInvariant()}");
 
-    private void AddActivity(string message) => _pendingActivity.Enqueue(message);
+    private void AddActivity(string message)
+    {
+        _logger.LogInformation("{ActivityMessage}", message);
+        _pendingActivity.Enqueue(message);
+    }
 
     private bool DrainActivity()
     {
