@@ -20,24 +20,24 @@ build_script:
       $ErrorActionPreference = "Stop"
       $dotnetDir = Join-Path $env:USERPROFILE ".dotnet"
       $dotnetExe = Join-Path $dotnetDir "dotnet.exe"
-      $requiredSdk = Join-Path $dotnetDir "sdk\10.0.100"
-      if (-not (Test-Path -LiteralPath $requiredSdk)) {
-          Write-Host "Installing the repository-pinned .NET 10 SDK."
+      if (-not (Test-Path -LiteralPath $dotnetExe) -or
+          -not ((& $dotnetExe --list-sdks) -match '^10\.0\.')) {
+          Write-Host "Installing the current stable .NET 10 SDK feature band."
           $installer = Join-Path $env:TEMP "dotnet-install.ps1"
           Invoke-WebRequest -Uri "https://dot.net/v1/dotnet-install.ps1" -OutFile $installer -UseBasicParsing
-          & $installer -Version 10.0.100 -InstallDir $dotnetDir -NoPath
-          if (-not (Test-Path -LiteralPath (Join-Path $dotnetDir "dotnet.exe")) -or
-              -not (Test-Path -LiteralPath $requiredSdk)) {
-              throw ".NET 10.0.100 SDK installation did not produce the expected dotnet.exe and SDK directory."
+          & $installer -Channel 10.0 -InstallDir $dotnetDir -NoPath
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $dotnetExe)) {
+              throw ".NET 10 SDK installation did not produce a usable dotnet.exe."
           }
       }
       $env:DOTNET_ROOT = $dotnetDir
       $env:PATH = "$dotnetDir;$env:PATH"
       $sdkVersion = (& $dotnetExe --version).Trim()
       if ($LASTEXITCODE -ne 0 -or $sdkVersion -notmatch '^10\.0\.') {
-          throw "Repository-pinned .NET 10 SDK is unavailable. Resolved version: $sdkVersion"
+          throw "A .NET 10 SDK is unavailable. Resolved version: $sdkVersion"
       }
       Write-Host "Using .NET SDK $sdkVersion"
+      & $dotnetExe --list-sdks
       & $dotnetExe --info
       if ($LASTEXITCODE -ne 0) { throw "dotnet --info failed with exit code $LASTEXITCODE" }
       & $dotnetExe test .\tests\Ultron.Core.Tests\Ultron.Core.Tests.csproj --configuration Release --logger "trx;LogFileName=ultron-core-tests.trx"
