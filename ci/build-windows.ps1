@@ -34,7 +34,7 @@ try {
             throw ".NET 10 installation did not produce dotnet.exe at $dotnetExe"
         }
         $installedSdks = @(& $dotnetExe --list-sdks)
-        if ($LASTEXITCODE -ne 0 -or -not ($installedSdks -match '^10\\.0\\.')) {
+        if ($LASTEXITCODE -ne 0 -or -not ($installedSdks -match '^10\.0\.')) {
             throw ".NET 10 SDK installation could not be verified."
         }
         $env:DOTNET_ROOT = $dotnetDir
