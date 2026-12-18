@@ -1,5 +1,6 @@
 using System.Text;
 using Ultron.Inference.LlamaCpp;
+using Xunit;
 
 namespace Ultron.Core.Tests;
 
