@@ -17,8 +17,26 @@ cache:
 
 build_script:
   - ps: |
-      dotnet --info
-      dotnet test .\tests\Ultron.Core.Tests\Ultron.Core.Tests.csproj --configuration Release --logger "trx;LogFileName=ultron-core-tests.trx"
+      $ErrorActionPreference = "Stop"
+      $dotnetDir = Join-Path $env:USERPROFILE ".dotnet"
+      $dotnetExe = Join-Path $dotnetDir "dotnet.exe"
+      if (-not (Test-Path -LiteralPath $dotnetExe)) {
+          Write-Host "Installing the repository-pinned .NET 10 SDK."
+          $installer = Join-Path $env:TEMP "dotnet-install.ps1"
+          Invoke-WebRequest -Uri "https://dot.net/v1/dotnet-install.ps1" -OutFile $installer -UseBasicParsing
+          & $installer -Version 10.0.100 -InstallDir $dotnetDir -NoPath
+          if ($LASTEXITCODE -ne 0) { throw ".NET 10.0.100 SDK installation failed with exit code $LASTEXITCODE" }
+      }
+      $env:DOTNET_ROOT = $dotnetDir
+      $env:PATH = "$dotnetDir;$env:PATH"
+      $sdkVersion = (& $dotnetExe --version).Trim()
+      if ($LASTEXITCODE -ne 0 -or $sdkVersion -notmatch '^10\\.0\\.') {
+          throw "Repository-pinned .NET 10 SDK is unavailable. Resolved version: $sdkVersion"
+      }
+      Write-Host "Using .NET SDK $sdkVersion"
+      & $dotnetExe --info
+      if ($LASTEXITCODE -ne 0) { throw "dotnet --info failed with exit code $LASTEXITCODE" }
+      & $dotnetExe test .\\tests\\Ultron.Core.Tests\\Ultron.Core.Tests.csproj --configuration Release --logger "trx;LogFileName=ultron-core-tests.trx"
       if ($LASTEXITCODE -ne 0) { throw "ULTRON Core tests failed with exit code $LASTEXITCODE" }
   - ps: |
       .\ci\build-windows.ps1
