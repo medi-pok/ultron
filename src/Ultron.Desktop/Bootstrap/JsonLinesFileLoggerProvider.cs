@@ -19,9 +19,13 @@ public sealed class JsonLinesFileLoggerProvider : ILoggerProvider
             var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
             _writer = new StreamWriter(stream) { AutoFlush = true };
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (IOException)
         {
             // Logging must never prevent the desktop application from starting.
+            _writer = null;
+        }
+        catch (UnauthorizedAccessException)
+        {
             _writer = null;
         }
     }
