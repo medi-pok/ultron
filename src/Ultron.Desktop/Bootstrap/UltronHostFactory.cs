@@ -47,7 +47,7 @@ public static class UltronHostFactory
 
         var inferenceProvider = CreateInferenceProvider(builder.Configuration);
         if (inferenceProvider is not null)
-            builder.Services.AddSingleton<IInferenceProvider>(inferenceProvider);
+            builder.Services.AddSingleton<IInferenceProvider>(_ => inferenceProvider);
 
         builder.Services.AddSingleton(sp =>
         {
