@@ -39,7 +39,7 @@ public sealed class TaskFailureHandlerTests
         var task = orchestrator.Submit("Investigate", "Investigate a test failure.");
         orchestrator.Assign(task.Id, "director");
         orchestrator.Transition(task.Id, WorkItemStatus.Running);
-        orchestrator.Transition(task.Id, WorkItemStatus.Succeeded, resultSummary: "Completed.");
+        orchestrator.Transition(task.Id, WorkItemStatus.Succeeded, null, "Completed.");
 
         var changed = TaskFailureHandler.TryMarkFailed(orchestrator, task.Id);
 
