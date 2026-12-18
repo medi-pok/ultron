@@ -127,8 +127,15 @@ public partial class Main : Control
         }
 
         _orchestrator.TaskChanged -= OnTaskChanged;
-        try { _host.StopAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult(); }
-        catch (Exception exception) { _logger.LogError(exception, "Application host shutdown did not complete cleanly."); }
+        try
+        {
+            using var shutdownTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            _host.StopAsync(shutdownTimeout.Token).GetAwaiter().GetResult();
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(exception, "Application host shutdown did not complete cleanly.");
+        }
         _host.Dispose();
     }
 
