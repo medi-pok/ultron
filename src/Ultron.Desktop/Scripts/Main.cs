@@ -10,7 +10,6 @@ using Ultron.Core.Execution;
 using Ultron.Core.Policies;
 using Ultron.Core.Services;
 using Ultron.Core.Tasks;
-using Ultron.Inference.LlamaCpp;
 
 namespace Ultron.Desktop;
 
@@ -26,21 +25,6 @@ public partial class Main : Control
         Label TaskLabel);
 
     private sealed record TaskListView(VBoxContainer Container, bool IsTaskBoard);
-
-    private sealed class InferenceUnavailableHandler(AgentRole role, string reason) : IAgentTaskHandler
-    {
-        public AgentRole Role { get; } = role;
-
-        public Task<TaskExecutionResult> ExecuteAsync(
-            TaskExecutionContext context,
-            CancellationToken cancellationToken = default)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(new TaskExecutionResult(
-                TaskExecutionOutcome.Waiting,
-                Reason: reason));
-        }
-    }
 
     private static readonly Color Background = new("#080f1b");
     private static readonly Color Surface = new("#111d2d");
