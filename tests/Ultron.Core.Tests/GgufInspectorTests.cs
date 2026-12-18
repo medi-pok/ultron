@@ -17,7 +17,7 @@ public sealed class GgufInspectorTests
 
             Assert.Equal(3u, result.Version);
             Assert.Equal(42UL, result.TensorCount);
-            Assert.Equal(4UL, result.MetadataCount);
+            Assert.Equal(6UL, result.MetadataCount);
             Assert.Equal("llama", result.Architecture);
             Assert.Equal("ULTRON test model", result.Name);
             Assert.Equal(4096UL, result.ContextLength);
@@ -100,7 +100,7 @@ public sealed class GgufInspectorTests
         writer.Write(0x46554747u); // GGUF
         writer.Write(3u);
         writer.Write(42UL); // Tensor count
-        writer.Write(7UL);  // Metadata count
+        writer.Write(6UL);  // Metadata count
 
         WriteString(writer, "general.architecture");
         writer.Write(8u);
