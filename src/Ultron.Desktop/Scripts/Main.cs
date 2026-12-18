@@ -847,7 +847,10 @@ public partial class Main : Control
         catch (Exception exception)
         {
             _logger.LogError(exception, "Director task {TaskId} failed unexpectedly.", taskId);
-            _pendingActivity.Enqueue($"Director execution failed: {exception.Message}");
+            var markedFailed = TaskFailureHandler.TryMarkFailed(_orchestrator, taskId);
+            _pendingActivity.Enqueue(markedFailed
+                ? "Director execution failed. Task marked FAILED; inspect application logs for details."
+                : "Director execution failed after the task had already reached a terminal state.");
         }
         finally
         {
