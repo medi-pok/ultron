@@ -59,7 +59,6 @@ public partial class Main : Control
     private readonly AutonomyPolicy _policy;
     private readonly ExecutionControl _executionControl;
     private readonly IInferenceProvider? _inferenceProvider;
-    private readonly TaskExecutionEngine _executionEngine;
     private readonly DirectorDelegationService? _directorDelegationService;
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _taskCancellations = new();
     private readonly ConcurrentQueue<string> _pendingActivity = new();
@@ -93,7 +92,6 @@ public partial class Main : Control
         _policy = services.GetRequiredService<AutonomyPolicy>();
         _executionControl = services.GetRequiredService<ExecutionControl>();
         _inferenceProvider = services.GetService<IInferenceProvider>();
-        _executionEngine = services.GetRequiredService<TaskExecutionEngine>();
         _directorDelegationService = services.GetService<DirectorDelegationService>();
     }
 
