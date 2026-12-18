@@ -72,8 +72,14 @@ public static class GgufInspector
 
                 var type = reader.ReadUInt32();
                 var value = ReadValue(reader, type, depth: 0);
-                values[key] = value;
+                if (!values.TryAdd(key, value))
+                    throw new InvalidDataException($"GGUF metadata contains a duplicate key: {key}.");
             }
+
+            var architecture = GetString(values, "general.architecture");
+            var architecturePrefix = string.IsNullOrWhiteSpace(architecture)
+                ? null
+                : architecture + ".";
 
             return new GgufModelMetadata(
                 fullPath,
@@ -81,11 +87,11 @@ public static class GgufInspector
                 version,
                 tensorCount,
                 metadataCount,
-                GetString(values, "general.architecture"),
+                architecture,
                 GetString(values, "general.name"),
-                GetUInt64(values, "llama.context_length"),
-                GetUInt64(values, "llama.embedding_length"),
-                GetUInt64(values, "llama.block_count"),
+                GetUInt64(values, architecturePrefix is null ? string.Empty : architecturePrefix + "context_length"),
+                GetUInt64(values, architecturePrefix is null ? string.Empty : architecturePrefix + "embedding_length"),
+                GetUInt64(values, architecturePrefix is null ? string.Empty : architecturePrefix + "block_count"),
                 GetUInt64(values, "general.file_type"),
                 GetString(values, "tokenizer.ggml.model"),
                 GetUInt64(values, "general.quantization_version"),
