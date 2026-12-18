@@ -30,7 +30,7 @@ build_script:
       $env:DOTNET_ROOT = $dotnetDir
       $env:PATH = "$dotnetDir;$env:PATH"
       $sdkVersion = (& $dotnetExe --version).Trim()
-      if ($LASTEXITCODE -ne 0 -or $sdkVersion -notmatch '^10\\.0\\.') {
+      if ($LASTEXITCODE -ne 0 -or $sdkVersion -notmatch '^10\.0\.') {
           throw "Repository-pinned .NET 10 SDK is unavailable. Resolved version: $sdkVersion"
       }
       Write-Host "Using .NET SDK $sdkVersion"
