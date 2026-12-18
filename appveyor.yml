@@ -47,13 +47,13 @@ build_script:
       $env:DOTNET_ROOT = $dotnetDir
       $env:PATH = "$dotnetDir;$env:PATH"
       $sdkList = & $dotnetExe --list-sdks
-      if ($LASTEXITCODE -ne 0 -or -not ($sdkList -match '^10\\.0\\.')) {
+      if ($LASTEXITCODE -ne 0 -or -not ($sdkList -match '^10\.0\.')) {
           Write-Host "Installed SDK list:"
           $sdkList | ForEach-Object { Write-Host $_ }
           throw "A .NET 10 SDK is unavailable at $dotnetExe."
       }
       $sdkVersion = (& $dotnetExe --version).Trim()
-      if ($LASTEXITCODE -ne 0 -or $sdkVersion -notmatch '^10\\.0\\.') {
+      if ($LASTEXITCODE -ne 0 -or $sdkVersion -notmatch '^10\.0\.') {
           throw "A .NET 10 SDK is unavailable. Resolved version: $sdkVersion"
       }
       Write-Host "Using .NET SDK $sdkVersion"
