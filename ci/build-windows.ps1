@@ -28,8 +28,15 @@ try {
         $installer = Join-Path $env:TEMP "dotnet-install.ps1"
         Invoke-WebRequest -Uri "https://dot.net/v1/dotnet-install.ps1" -OutFile $installer -UseBasicParsing
         $dotnetDir = Join-Path $env:USERPROFILE ".dotnet"
-        & $installer -Channel 10.0 -InstallDir $dotnetDir -NoPath
-        if ($LASTEXITCODE -ne 0) { throw ".NET 10 installation failed with exit code $LASTEXITCODE" }
+        & $installer -Channel 10 -InstallDir $dotnetDir -NoPath
+        $dotnetExe = Join-Path $dotnetDir "dotnet.exe"
+        if (-not (Test-Path -LiteralPath $dotnetExe)) {
+            throw ".NET 10 installation did not produce dotnet.exe at $dotnetExe"
+        }
+        $installedSdks = @(& $dotnetExe --list-sdks)
+        if ($LASTEXITCODE -ne 0 -or -not ($installedSdks -match '^10\.0\.')) {
+            throw ".NET 10 SDK installation could not be verified."
+        }
         $env:DOTNET_ROOT = $dotnetDir
         $env:PATH = "$dotnetDir;$env:PATH"
     }
@@ -78,6 +85,41 @@ try {
     Write-Host "===== Restore desktop project ====="
     dotnet restore (Join-Path $project "Ultron.Desktop.csproj") --verbosity minimal
     if ($LASTEXITCODE -ne 0) { throw "Desktop restore failed with exit code $LASTEXITCODE" }
+
+    Write-Host "===== Ensure Godot .NET solution exists ====="
+    $solution = Join-Path $project "Ultron.Desktop.sln"
+    $desktopProject = Join-Path $project "Ultron.Desktop.csproj"
+    if (-not (Test-Path -LiteralPath $solution)) {
+        Write-Host "Creating the Visual Studio solution required by Godot's .NET exporter."
+        dotnet new sln --name "Ultron.Desktop" --format sln --output $project
+        if ($LASTEXITCODE -ne 0) { throw "Creating the Godot .NET solution failed with exit code $LASTEXITCODE" }
+    }
+    if (-not (Test-Path -LiteralPath $solution)) {
+        throw "Godot .NET solution was not created at the required path: $solution"
+    }
+
+    $requiredProjects = @(
+        @{ Name = "Ultron.Desktop.csproj"; Path = $desktopProject },
+        @{ Name = "Ultron.Core.csproj"; Path = (Join-Path $workspace "src\Ultron.Core\Ultron.Core.csproj") },
+        @{ Name = "Ultron.Inference.LlamaCpp.csproj"; Path = (Join-Path $workspace "src\Ultron.Inference.LlamaCpp\Ultron.Inference.LlamaCpp.csproj") }
+    )
+    $solutionProjects = @(& dotnet sln $solution list)
+    if ($LASTEXITCODE -ne 0) { throw "Could not inspect the Godot solution contents." }
+    foreach ($requiredProject in $requiredProjects) {
+        if (-not ($solutionProjects -match [regex]::Escape($requiredProject.Name))) {
+            dotnet sln $solution add $requiredProject.Path
+            if ($LASTEXITCODE -ne 0) { throw "Adding $($requiredProject.Name) to the Godot solution failed with exit code $LASTEXITCODE" }
+            $solutionProjects = @(& dotnet sln $solution list)
+            if ($LASTEXITCODE -ne 0) { throw "Could not re-check the Godot solution after adding $($requiredProject.Name)." }
+        }
+    }
+    foreach ($requiredProject in $requiredProjects) {
+        if (-not ($solutionProjects -match [regex]::Escape($requiredProject.Name))) {
+            throw "Godot solution is missing required project: $($requiredProject.Name)"
+        }
+    }
+    Write-Host "Validated Godot solution: $solution"
+    $solutionProjects | ForEach-Object { Write-Host $_ }
 
     Write-Host "===== Build Godot C# solution ====="
     & $godot.FullName --headless --editor --path $project --build-solutions --quit --verbose
@@ -129,6 +171,7 @@ catch {
     Write-Host "WINDOWS_BUILD_RESULT=FAILED"
     Write-Host ($_ | Out-String)
     if ($_.ScriptStackTrace) { Write-Host $_.ScriptStackTrace }
+    throw
 }
 finally {
     Stop-Transcript | Out-Null
