@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - feat/ultron-command-center-ui
+      - feat/ultron-local-model-foundation
   workflow_dispatch:
 
 permissions:
