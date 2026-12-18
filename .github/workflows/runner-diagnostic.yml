@@ -1,0 +1,32 @@
+name: ULTRON Runner Diagnostic
+
+on:
+  push:
+    branches:
+      - fix/task-failure-and-runner-diagnostic
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ultron-runner-diagnostic-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  runner-smoke:
+    name: Hosted runner allocation smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report runner assignment
+        run: |
+          echo "RUNNER_DIAGNOSTIC=STARTED"
+          echo "REPOSITORY=${GITHUB_REPOSITORY}"
+          echo "REF=${GITHUB_REF}"
+          echo "RUNNER_OS=${RUNNER_OS}"
+          echo "RUNNER_NAME=${RUNNER_NAME}"
+      - name: Execute minimal command
+        run: |
+          echo "RUNNER_DIAGNOSTIC=COMMAND_EXECUTED"
+          test "${RUNNER_OS}" = "Linux"
