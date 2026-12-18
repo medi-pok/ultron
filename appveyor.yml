@@ -1,4 +1,5 @@
 version: 0.1.{build}
+
 image: Visual Studio 2022
 
 # AppVeyor's free Open Source tier permits one hosted job at a time.
@@ -13,46 +14,64 @@ environment:
   DOTNET_NOLOGO: "1"
 
 cache:
-  - '%USERPROFILE%\.nuget\packages -> **\*.csproj'
+  - '%USERPROFILE%\\.nuget\\packages -> **\\*.csproj'
 
 build_script:
   - ps: |
       $ErrorActionPreference = "Stop"
       $dotnetDir = Join-Path $env:USERPROFILE ".dotnet"
       $dotnetExe = Join-Path $dotnetDir "dotnet.exe"
-      if (-not (Test-Path -LiteralPath $dotnetExe) -or
-          -not ((& $dotnetExe --list-sdks) -match '^10\.0\.')) {
+
+      if (-not (Test-Path -LiteralPath $dotnetExe)) {
           Write-Host "Installing the current stable .NET 10 SDK feature band."
           $installer = Join-Path $env:TEMP "dotnet-install.ps1"
           Invoke-WebRequest -Uri "https://dot.net/v1/dotnet-install.ps1" -OutFile $installer -UseBasicParsing
           & $installer -Channel 10.0 -InstallDir $dotnetDir -NoPath
-          if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $dotnetExe)) {
-              throw ".NET 10 SDK installation did not produce a usable dotnet.exe."
+
+          # dotnet-install.ps1 is a PowerShell script; LASTEXITCODE can be stale
+          # because the script does not necessarily launch a native process.
+          # Validate its actual output path instead of trusting LASTEXITCODE.
+          if (-not (Test-Path -LiteralPath $dotnetExe)) {
+              Write-Host "Expected dotnet.exe was not found. Installation directory contents:"
+              if (Test-Path -LiteralPath $dotnetDir) {
+                  Get-ChildItem -LiteralPath $dotnetDir -Force |
+                      Select-Object Name, FullName, Length |
+                      Format-Table -AutoSize
+              } else {
+                  Write-Host "Directory does not exist: $dotnetDir"
+              }
+              throw ".NET SDK installer completed but dotnet.exe is missing from $dotnetDir."
           }
       }
+
       $env:DOTNET_ROOT = $dotnetDir
       $env:PATH = "$dotnetDir;$env:PATH"
+      $sdkList = & $dotnetExe --list-sdks
+      if ($LASTEXITCODE -ne 0 -or -not ($sdkList -match '^10\\.0\\.')) {
+          Write-Host "Installed SDK list:"
+          $sdkList | ForEach-Object { Write-Host $_ }
+          throw "A .NET 10 SDK is unavailable at $dotnetExe."
+      }
       $sdkVersion = (& $dotnetExe --version).Trim()
-      if ($LASTEXITCODE -ne 0 -or $sdkVersion -notmatch '^10\.0\.') {
+      if ($LASTEXITCODE -ne 0 -or $sdkVersion -notmatch '^10\\.0\\.') {
           throw "A .NET 10 SDK is unavailable. Resolved version: $sdkVersion"
       }
       Write-Host "Using .NET SDK $sdkVersion"
-      & $dotnetExe --list-sdks
       & $dotnetExe --info
       if ($LASTEXITCODE -ne 0) { throw "dotnet --info failed with exit code $LASTEXITCODE" }
-      & $dotnetExe test .\tests\Ultron.Core.Tests\Ultron.Core.Tests.csproj --configuration Release --logger "trx;LogFileName=ultron-core-tests.trx"
+      & $dotnetExe test .\\tests\\Ultron.Core.Tests\\Ultron.Core.Tests.csproj --configuration Release --logger "trx;LogFileName=ultron-core-tests.trx"
       if ($LASTEXITCODE -ne 0) { throw "ULTRON Core tests failed with exit code $LASTEXITCODE" }
   - ps: |
-      .\ci\build-windows.ps1
-      $statusPath = ".\ci-diagnostics\build-status.txt"
+      .\\ci\\build-windows.ps1
+      $statusPath = ".\\ci-diagnostics\\build-status.txt"
       if (-not (Test-Path $statusPath)) { throw "Windows build status file was not created." }
       $status = (Get-Content $statusPath -Raw).Trim()
       if ($status -ne "SUCCESS") { throw "Windows export failed. Inspect ci-diagnostics/windows-build.log." }
 
 artifacts:
-  - path: src\Ultron.Desktop\build\windows\**
+  - path: src\\Ultron.Desktop\\build\\windows\\**
     name: ULTRON-Windows-x64
-  - path: ci-diagnostics\**
+  - path: ci-diagnostics\\**
     name: ULTRON-build-diagnostics
-  - path: tests\Ultron.Core.Tests\TestResults\**
+  - path: tests\\Ultron.Core.Tests\\TestResults\\**
     name: ULTRON-core-test-results
