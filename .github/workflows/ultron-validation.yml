@@ -9,6 +9,7 @@ on:
     branches:
       - feat/ultron-command-center-ui
       - feat/ultron-local-model-foundation
+      - fix/task-failure-and-runner-diagnostic
   workflow_dispatch:
 
 permissions:
