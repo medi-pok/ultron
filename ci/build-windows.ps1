@@ -86,6 +86,30 @@ try {
     dotnet restore (Join-Path $project "Ultron.Desktop.csproj") --verbosity minimal
     if ($LASTEXITCODE -ne 0) { throw "Desktop restore failed with exit code $LASTEXITCODE" }
 
+    Write-Host "===== Ensure Godot .NET solution exists ====="
+    $solution = Join-Path $project "Ultron.Desktop.sln"
+    $desktopProject = Join-Path $project "Ultron.Desktop.csproj"
+    if (-not (Test-Path -LiteralPath $solution)) {
+        Write-Host "Creating the Visual Studio solution required by Godot's .NET exporter."
+        dotnet new sln --name "Ultron.Desktop" --format sln --output $project
+        if ($LASTEXITCODE -ne 0) { throw "Creating the Godot .NET solution failed with exit code $LASTEXITCODE" }
+    }
+    if (-not (Test-Path -LiteralPath $solution)) {
+        throw "Godot .NET solution was not created at the required path: $solution"
+    }
+
+    dotnet sln $solution add --include-references $desktopProject
+    if ($LASTEXITCODE -ne 0) { throw "Adding desktop project references to the Godot solution failed with exit code $LASTEXITCODE" }
+    $solutionProjects = @(& dotnet sln $solution list)
+    if ($LASTEXITCODE -ne 0) { throw "Could not validate Godot solution contents." }
+    foreach ($requiredProject in @("Ultron.Desktop.csproj", "Ultron.Core.csproj", "Ultron.Inference.LlamaCpp.csproj")) {
+        if (-not ($solutionProjects -match [regex]::Escape($requiredProject))) {
+            throw "Godot solution is missing required project: $requiredProject"
+        }
+    }
+    Write-Host "Validated Godot solution: $solution"
+    $solutionProjects | ForEach-Object { Write-Host $_ }
+
     Write-Host "===== Build Godot C# solution ====="
     & $godot.FullName --headless --editor --path $project --build-solutions --quit --verbose
     if ($LASTEXITCODE -ne 0) { throw "Godot C# solution build failed with exit code $LASTEXITCODE" }
