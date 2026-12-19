@@ -14,7 +14,16 @@ public partial class IsometricWorld : Node3D
     [Export] public Color WoodColor { get; set; } = new("#b8875d");
     [Export] public Color AccentColor { get; set; } = new("#4c8c9b");
 
-    private readonly List<(Node3D Root, float BaseY, float Phase)> _personas = [];
+    private sealed record PersonaVisual(
+        Node3D Root,
+        float BaseY,
+        float Phase,
+        StandardMaterial3D BadgeMaterial,
+        StandardMaterial3D IndicatorMaterial,
+        MeshInstance3D Indicator,
+        Label3D StatusLabel);
+
+    private readonly Dictionary<string, PersonaVisual> _personas = new(StringComparer.OrdinalIgnoreCase);
     private double _elapsed;
 
     private StandardMaterial3D _floorMaterial = null!;
@@ -42,11 +51,11 @@ public partial class IsometricWorld : Node3D
     public override void _Process(double delta)
     {
         _elapsed += delta;
-        foreach (var (root, baseY, phase) in _personas)
+        foreach (var persona in _personas.Values)
         {
-            var bob = Mathf.Sin((float)_elapsed * 1.35f + phase) * 0.018f;
-            root.Position = new Vector3(root.Position.X, baseY + bob, root.Position.Z);
-            root.Rotation = new Vector3(0, Mathf.Sin((float)_elapsed * 0.28f + phase) * 0.035f, 0);
+            var bob = Mathf.Sin((float)_elapsed * 1.35f + persona.Phase) * 0.018f;
+            persona.Root.Position = new Vector3(persona.Root.Position.X, persona.BaseY + bob, persona.Root.Position.Z);
+            persona.Root.Rotation = new Vector3(0, Mathf.Sin((float)_elapsed * 0.28f + persona.Phase) * 0.035f, 0);
         }
     }
 
@@ -211,6 +220,33 @@ public partial class IsometricWorld : Node3D
         AddLabel("ARCHIVE  /  LOUNGE", new Vector3(-3.5f, 2.05f, 5.35f), new Color("#547984"));
     }
 
+    /// <summary>Updates the office representation from the orchestrator's current task snapshot.</summary>
+    public void SetAgentTaskState(string agentId, string state, string? taskTitle)
+    {
+        if (!_personas.TryGetValue(agentId, out var persona))
+            return;
+
+        var normalized = string.IsNullOrWhiteSpace(state) ? "IDLE" : state.Trim().ToUpperInvariant();
+        var color = normalized switch
+        {
+            "WORKING" => new Color("#51d6a0"),
+            "WAITING" => new Color("#e2b45c"),
+            "APPROVAL" => new Color("#e6a16b"),
+            "FAILED" => new Color("#e27d82"),
+            "SUCCEEDED" => new Color("#79cda5"),
+            "CANCELLED" => new Color("#8995a0"),
+            "ASSIGNED" => new Color("#5ba9c2"),
+            _ => new Color("#aab4b8")
+        };
+
+        persona.BadgeMaterial.AlbedoColor = color;
+        persona.IndicatorMaterial.AlbedoColor = color;
+        persona.Indicator.Visible = normalized != "IDLE";
+        persona.StatusLabel.Text = normalized;
+        persona.StatusLabel.Modulate = color;
+        persona.StatusLabel.TooltipText = string.IsNullOrWhiteSpace(taskTitle) ? normalized : taskTitle;
+    }
+
     private void BuildPersonas()
     {
         var personas = new[]
@@ -239,10 +275,32 @@ public partial class IsometricWorld : Node3D
                 new Vector3(0, 0.91f, 0), Material(new Color("#e5e2d9"), 0.7f)));
             root.AddChild(Mesh("FacePanel", new BoxMesh { Size = new Vector3(0.27f, 0.11f, 0.055f) },
                 new Vector3(0, 0.93f, -0.215f), Material(new Color("#344a50"), 0.35f)));
+            var badgeMaterial = Material(accent, 0.35f);
             root.AddChild(Mesh("RoleBadge", new SphereMesh { Radius = 0.075f, Height = 0.15f },
-                new Vector3(-0.2f, 0.55f, -0.04f), Material(accent, 0.35f)));
+                new Vector3(-0.2f, 0.55f, -0.04f), badgeMaterial));
+
+            var indicatorMaterial = Material(new Color("#aab4b8"), 0.3f);
+            var indicator = Mesh("TaskStateIndicator", new SphereMesh { Radius = 0.09f, Height = 0.18f },
+                new Vector3(0, 1.24f, 0), indicatorMaterial);
+            indicator.Visible = false;
+            root.AddChild(indicator);
+
+            var statusLabel = new Label3D
+            {
+                Name = "TaskStatusLabel",
+                Text = "IDLE",
+                Position = new Vector3(0, 1.58f, 0),
+                FontSize = 16,
+                PixelSize = 0.0042f,
+                Billboard = BaseMaterial3D.BillboardMode.Enabled,
+                Modulate = new Color("#aab4b8"),
+                OutlineSize = 3,
+                OutlineModulate = new Color("#f4f1e9")
+            };
+            root.AddChild(statusLabel);
             AddLabel(name, position + new Vector3(0, 1.42f, 0), accent);
-            _personas.Add((root, 0.0f, index * 0.85f));
+            _personas[name.ToLowerInvariant()] = new PersonaVisual(
+                root, 0.0f, index * 0.85f, badgeMaterial, indicatorMaterial, indicator, statusLabel);
             index++;
         }
     }
