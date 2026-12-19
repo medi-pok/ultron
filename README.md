@@ -4,13 +4,16 @@
 
 > The world is the interface. The orchestration engine is the brain. Local models provide intelligence.
 
-## Current branch
+## Current development branch
 
-This README describes the current feature branch `feat/ultron-command-center-ui` and its open draft PR #5. It is not a claim that the branch has passed runtime or release validation.
+This branch, `feat/isometric-ai-civilization`, develops the interactive isometric office world while preserving the existing command center. It is a work-in-progress feature branch, not a release candidate.
 
-- Native Godot .NET desktop application targeting Windows x64.
+- Native Godot 4.8 .NET desktop application targeting Windows x64.
 - C# / .NET 10 Core for agent profiles, task lifecycle, bounded execution, delegation, event publication and policy checks.
-- Godot Control-based command center with Overview, Agents, Tasks, Models, Activity and Settings navigation.
+- Godot command center with Overview, World, Agents, Tasks, Models, Activity and Settings pages.
+- Procedural modern-office blockout: reception, open work area, meeting room, director nook, archive and lounge.
+- Six friendly AI persona placeholders with status indicators synchronized from the Core orchestrator's task snapshot.
+- Ambient persona movement is visual decoration only; it is not presented as real task progress.
 - Director planning through an injected inference provider; specialist tasks are bounded by policy and routed to Inspector review.
 - Optional local llama.cpp OpenAI-compatible server adapter, restricted to loopback HTTP.
 - Emergency stop, pause/resume dispatch and cancellation controls.
@@ -19,7 +22,7 @@ This README describes the current feature branch `feat/ultron-command-center-ui`
 ## Repository layout
 
 - `src/Ultron.Core` — engine-independent domain, task orchestration, execution and event contracts.
-- `src/Ultron.Desktop` — Godot .NET desktop application and command-center UI.
+- `src/Ultron.Desktop` — Godot .NET desktop application, command-center UI and 3D office scene.
 - `src/Ultron.Inference.LlamaCpp` — loopback-only llama.cpp server adapter.
 - `tests/Ultron.Core.Tests` — Core and inference-adapter unit tests.
 - `config` — safe example configuration.
@@ -44,7 +47,7 @@ dotnet test .\tests\Ultron.Core.Tests\Ultron.Core.Tests.csproj
 
 Open `src/Ultron.Desktop/project.godot` with the Godot 4.8 .NET editor to run the desktop application from source.
 
-The Windows export script is `ci/build-windows.ps1`. Review the script and `.github/workflows/ultron-validation.yml` for the exact export and smoke-test gates.
+The Windows export script is `ci/build-windows.ps1`. GitHub Actions validation workflows are under `.github/workflows/`.
 
 ## Implemented versus not yet verified
 
@@ -55,13 +58,16 @@ The Windows export script is `ci/build-windows.ps1`. Review the script and `.git
 - Specialist delegation followed by Inspector review.
 - Process-local event publication with subscriber-failure diagnostics.
 - Loopback-only llama.cpp HTTP adapter.
-- Native Godot command-center UI and task/agent/activity views.
+- Native Godot command-center UI and procedural office scene.
+- Persona status indicators driven by actual orchestrator task snapshots.
 
 **Not yet proven by a successful end-to-end runtime test on this branch:**
 - Windows graphical launch, resize behavior and interactive acceptance of every UI control.
+- Godot headless C# build and Windows x64 export for the latest commit.
 - Successful connection to a real local llama.cpp server and real GGUF inference.
-- Reliable CI execution on GitHub-hosted runners; recent jobs reported no assigned runner and no executed steps.
-- A packaged installer, persistent SQLite task history, durable agent memory, independent specialist model processes, model download/management and autonomous computer control.
+- Real task-event-driven persona navigation, seating and collaboration; current persona movement remains ambient.
+- Theme/persona customization and persistent settings.
+- Imported third-party office assets, persistent SQLite task history, durable agent memory, independent specialist model processes, model download/management and autonomous computer control.
 
 Six specialist roles are profiles routed through the configured inference provider; they are not six independent model processes. A configured endpoint does not prove that a model server is running or reachable.
 
@@ -79,6 +85,8 @@ Six specialist roles are profiles routed through the configured inference provid
 - [Architecture](docs/ARCHITECTURE.md)
 - [Agent team](docs/AGENT_TEAM.md)
 - [Agent Command Center](docs/AGENT_COMMAND_CENTER.md)
+- [Isometric world art plan](docs/ISOMETRIC_WORLD_ART_PLAN.md)
+- [Asset attribution](ASSET_ATTRIBUTION.md)
 - [Quality gates](docs/ULTRON-UI-QUALITY-GATES.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Current audit](docs/AUDIT-2026-12-11.md)
