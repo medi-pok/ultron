@@ -353,24 +353,40 @@ public partial class Main : Control
     {
         var page = NewColumn(14);
         page.AddChild(PageHeader(
-            "Living AI Civilization",
-            "Isometric headquarters preview. Persona motion is ambient; task-linked movement will follow real Core events."));
+            "ULTRON Office",
+            "A connected modern workplace. Persona status reflects real Core tasks and execution events."));
 
         var frame = new PanelContainer
         {
             CustomMinimumSize = new Vector2(0, 690),
             SizeFlagsHorizontal = SizeFlags.ExpandFill
         };
-        frame.AddThemeStyleboxOverride("panel", Flat(new Color("#090b28"), Accent, 12, 1));
+        frame.AddThemeStyleboxOverride("panel", Flat(new Color("#e9e7df"), new Color("#b8c6c0"), 12, 1));
         var viewport = new SubViewport
         {
             Size = new Vector2I(1400, 780),
             HandleInputLocally = false,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Always
         };
-        var worldScene = GD.Load<PackedScene>("res://Scenes/IsometricWorld.tscn").Instantiate();
-        _isometricWorld = worldScene as IsometricWorld;
-        viewport.AddChild(worldScene);
+        var packedOfficeScene = GD.Load<PackedScene>("res://Scenes/IsometricWorld.tscn");
+        if (packedOfficeScene is null)
+        {
+            frame.AddChild(Text("The office scene could not be loaded. Check Scenes/IsometricWorld.tscn.", 11, Red));
+            page.AddChild(frame);
+            return page;
+        }
+
+        var officeNode = packedOfficeScene.Instantiate();
+        if (officeNode is not IsometricWorld officeWorld)
+        {
+            officeNode.QueueFree();
+            frame.AddChild(Text("The office scene root is not an IsometricWorld node.", 11, Red));
+            page.AddChild(frame);
+            return page;
+        }
+
+        _isometricWorld = officeWorld;
+        viewport.AddChild(officeWorld);
         var display = new SubViewportContainer
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
