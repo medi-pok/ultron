@@ -101,6 +101,23 @@ try {
         throw "Godot editor build callback failed with exit code $godotBuildCode even though direct .NET build succeeded."
     }
 
+    # Godot's exporter requires a legacy .sln at the project root. With .NET 10,
+    # dotnet new sln defaults to .slnx, so request .sln explicitly.
+    $solution = Join-Path $project "Ultron.Desktop.sln"
+    $desktopProject = Join-Path $project "Ultron.Desktop.csproj"
+    if (-not (Test-Path -LiteralPath $solution)) {
+        Write-Host "===== Generate legacy solution required by Godot exporter ====="
+        dotnet new sln --name "Ultron.Desktop" --format sln --output $project --force
+        if ($LASTEXITCODE -ne 0) { throw "Could not generate Ultron.Desktop.sln (exit $LASTEXITCODE)" }
+
+        dotnet sln $solution add $desktopProject
+        if ($LASTEXITCODE -ne 0) { throw "Could not add desktop project to Ultron.Desktop.sln (exit $LASTEXITCODE)" }
+    }
+    if (-not (Test-Path -LiteralPath $solution)) {
+        throw "Godot exporter solution is still missing: $solution"
+    }
+    Write-Host "Godot export solution: $solution"
+
     Write-Host "===== Build Windows desktop project ====="
     dotnet build (Join-Path $project "Ultron.Desktop.csproj") --configuration Release --no-restore --verbosity minimal
     if ($LASTEXITCODE -ne 0) { throw "Windows desktop build failed with exit code $LASTEXITCODE" }
