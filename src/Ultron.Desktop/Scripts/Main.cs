@@ -66,6 +66,7 @@ public partial class Main : Control
     private readonly List<Label> _modelStatusLabels = [];
     private readonly Dictionary<string, Control> _pages = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Button> _navigationButtons = new(StringComparer.OrdinalIgnoreCase);
+    private IsometricWorld? _isometricWorld;
 
     private VBoxContainer _pageHost = null!;
     private TextEdit _taskBriefInput = null!;
@@ -367,7 +368,9 @@ public partial class Main : Control
             HandleInputLocally = false,
             RenderTargetUpdateMode = SubViewport.UpdateMode.Always
         };
-        viewport.AddChild(GD.Load<PackedScene>("res://Scenes/IsometricWorld.tscn").Instantiate());
+        var worldScene = GD.Load<PackedScene>("res://Scenes/IsometricWorld.tscn").Instantiate();
+        _isometricWorld = worldScene as IsometricWorld;
+        viewport.AddChild(worldScene);
         var display = new SubViewportContainer
         {
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -768,6 +771,20 @@ public partial class Main : Control
             PopulateTaskList(list, tasks);
         foreach (var list in _activityListViews)
             PopulateActivityList(list);
+
+        // The 3D office reflects the same live task snapshot as the command center.
+        // This runs on the Godot main thread; Core task events only mark the UI dirty.
+        if (_isometricWorld is not null)
+        {
+            foreach (var agent in _orchestrator.Agents)
+            {
+                var currentTask = FindActiveTask(agent.Id) ?? FindLatestAgentTask(agent.Id);
+                _isometricWorld.SetAgentTaskState(
+                    agent.Id,
+                    GetAgentState(currentTask),
+                    currentTask?.Title);
+            }
+        }
 
         var modelLabel = _inferenceProvider is null ? "NOT CONFIGURED" : "ENDPOINT CONFIGURED";
         var modelColor = _inferenceProvider is null ? Amber : Accent;
