@@ -60,3 +60,13 @@ The first code migration is accepted only when:
 - Unity 6.7 .NET profiles: https://docs.unity.com/en-us/engine/6000.7/manual/programming-environment/overview-of-dot-net-in-unity/dotnet-profile-support
 - Unity 6.7 scripting backends: https://docs.unity.com/en-us/engine/6000.7/manual/programming-environment/scripting-backends/intro
 - Unity 6.7 CoreCLR status: https://docs.unity.com/en-us/engine/6000.7/manual/programming-environment/scripting-backends/coreclr
+
+## Follow-up verification corrections — 2026-12-19
+
+A second source review corrected two overstatements from the initial conversational audit:
+
+- **Emergency Stop status:** the current TaskExecutionEngine already links the latched emergency-stop token and transitions a running task to Cancelled when its handler observes cancellation. The earlier claim that this path necessarily marks the Director task Failed was incorrect. Delegation now also cancels sibling specialist tasks when any specialist returns a non-success status, avoiding unnecessary parallel work after failure, waiting, approval, or cancellation.
+- **Handler role mismatch:** the engine indexes handlers by handler.Role and looks them up using the registered agent's role before invocation. A mismatched handler is therefore not selected through the normal engine path; this is not a demonstrated defect in the current implementation.
+- **Tool allowlists:** AgentProfile.AllowedToolIds is currently metadata. There is no production tool-execution adapter in this branch, so enforcement is a required design gate for any future tool adapter, not a claim that an existing tool runner currently bypasses the allowlist.
+
+The delegation sibling-cancellation change has a regression test added. It has **not yet been executed** in CI or locally; source changes are not a passing test result.
