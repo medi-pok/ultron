@@ -1,0 +1,24 @@
+version: 1.0.{build}
+image: Visual Studio 2022
+clone_depth: 1
+
+build: off
+test: off
+
+build_script:
+  - ps: |
+      & .\ci\build-windows.ps1
+      $statusPath = Join-Path (Get-Location) "ci-diagnostics\build-status.txt"
+      if (-not (Test-Path -LiteralPath $statusPath)) {
+        throw "ULTRON build script did not create its status file."
+      }
+      $status = (Get-Content -LiteralPath $statusPath -Raw).Trim()
+      if ($status -ne "SUCCESS") {
+        throw "ULTRON Windows export failed. Inspect ci-diagnostics\windows-build.log."
+      }
+
+artifacts:
+  - path: src\Ultron.Desktop\build\windows\**
+    name: ultron-windows-x64
+  - path: ci-diagnostics\**
+    name: windows-build-diagnostics
