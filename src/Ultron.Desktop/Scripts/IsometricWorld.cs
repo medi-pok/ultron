@@ -221,7 +221,7 @@ public partial class IsometricWorld : Node3D
     }
 
     /// <summary>Updates the office representation from the orchestrator's current task snapshot.</summary>
-    public void SetAgentTaskState(string agentId, string state, string? taskTitle)
+    public void SetAgentTaskState(string agentId, string state)
     {
         if (!_personas.TryGetValue(agentId, out var persona))
             return;
@@ -244,7 +244,6 @@ public partial class IsometricWorld : Node3D
         persona.Indicator.Visible = normalized != "IDLE";
         persona.StatusLabel.Text = normalized;
         persona.StatusLabel.Modulate = color;
-        persona.StatusLabel.TooltipText = string.IsNullOrWhiteSpace(taskTitle) ? normalized : taskTitle;
     }
 
     private void BuildPersonas()
