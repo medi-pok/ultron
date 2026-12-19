@@ -74,6 +74,34 @@ public sealed class AgentDelegationCoordinatorTests
     }
 
     [Fact]
+    public async Task FailedSpecialistCancelsRunningSiblingBeforeReturning()
+    {
+        var orchestrator = CreateOrchestrator(out var parent);
+        var siblingStarted = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var policy = new AutonomyPolicy { MaxActiveTasks = 2 };
+        var engine = new TaskExecutionEngine(
+            orchestrator,
+            policy,
+            [
+                new FailAfterSiblingStartsHandler(siblingStarted),
+                new CancellableSiblingHandler(siblingStarted)
+            ]);
+        var coordinator = new AgentDelegationCoordinator(orchestrator, engine, policy);
+
+        var result = await coordinator.ExecutePlanAsync(parent.Id,
+        [
+            new AgentTaskAssignment("researcher", "Failing specialist", "Return a controlled failure."),
+            new AgentTaskAssignment("engineer", "Long-running specialist", "Wait for cancellation.")
+        ]).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(WorkItemStatus.Failed, result.ParentTask.Status);
+        Assert.Contains(result.SpecialistTasks, task => task.Status == WorkItemStatus.Failed);
+        Assert.Contains(result.SpecialistTasks, task => task.Status == WorkItemStatus.Cancelled);
+        Assert.Null(result.InspectorTask);
+    }
+
+    [Fact]
     public void ChildTaskMustIncrementItsParentsDelegationDepth()
     {
         var orchestrator = CreateOrchestrator(out var parent);
@@ -136,6 +164,38 @@ public sealed class AgentDelegationCoordinatorTests
             new SuccessHandler(AgentRole.Engineer),
             new SuccessHandler(AgentRole.Inspector)
         ]);
+
+    private sealed class FailAfterSiblingStartsHandler(
+        TaskCompletionSource<bool> siblingStarted) : IAgentTaskHandler
+    {
+        public AgentRole Role => AgentRole.Researcher;
+
+        public async Task<TaskExecutionResult> ExecuteAsync(
+            TaskExecutionContext context,
+            CancellationToken cancellationToken = default)
+        {
+            await siblingStarted.Task.WaitAsync(cancellationToken);
+            return new TaskExecutionResult(
+                TaskExecutionOutcome.Failed,
+                Reason: "Controlled specialist failure.");
+        }
+    }
+
+    private sealed class CancellableSiblingHandler(
+        TaskCompletionSource<bool> siblingStarted) : IAgentTaskHandler
+    {
+        public AgentRole Role => AgentRole.Engineer;
+
+        public async Task<TaskExecutionResult> ExecuteAsync(
+            TaskExecutionContext context,
+            CancellationToken cancellationToken = default)
+        {
+            siblingStarted.TrySetResult(true);
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new TaskExecutionResult(
+                TaskExecutionOutcome.Succeeded, "Unexpected completion.");
+        }
+    }
 
     private sealed class SuccessHandler(AgentRole role) : IAgentTaskHandler
     {
