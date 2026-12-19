@@ -294,6 +294,7 @@ public partial class Main : Control
         margin.AddChild(column);
         column.AddChild(Text("WORKSPACE", 10, TextMuted, true));
         AddNavigation(column, "Overview");
+        AddNavigation(column, "World");
         AddNavigation(column, "Agents");
         AddNavigation(column, "Tasks");
         AddNavigation(column, "Models");
@@ -333,6 +334,7 @@ public partial class Main : Control
     private void BuildPages()
     {
         _pages["Overview"] = BuildOverviewPage();
+        _pages["World"] = BuildWorldPage();
         _pages["Agents"] = BuildAgentsPage();
         _pages["Tasks"] = BuildTasksPage();
         _pages["Models"] = BuildModelsPage();
@@ -344,6 +346,38 @@ public partial class Main : Control
             page.Visible = false;
             _pageHost.AddChild(page);
         }
+    }
+
+    private Control BuildWorldPage()
+    {
+        var page = NewColumn(14);
+        page.AddChild(PageHeader(
+            "Living AI Civilization",
+            "Isometric headquarters preview. Persona motion is ambient; task-linked movement will follow real Core events."));
+
+        var frame = new PanelContainer
+        {
+            CustomMinimumSize = new Vector2(0, 690),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill
+        };
+        frame.AddThemeStyleboxOverride("panel", Flat(new Color("#090b28"), Accent, 12, 1));
+        var viewport = new SubViewport
+        {
+            Size = new Vector2I(1400, 780),
+            HandleInputLocally = false,
+            RenderTargetUpdateMode = SubViewport.UpdateMode.Always
+        };
+        viewport.AddChild(GD.Load<PackedScene>("res://Scenes/IsometricWorld.tscn").Instantiate());
+        var display = new SubViewportContainer
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            Stretch = true
+        };
+        display.AddChild(viewport);
+        frame.AddChild(display);
+        page.AddChild(frame);
+        return page;
     }
 
     private Control BuildOverviewPage()
