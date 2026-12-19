@@ -121,4 +121,4 @@ workflows:
     jobs:
       - core-tests
       - godot-headless-build
-      - windows-x64-export:
+      - windows-x64-export
