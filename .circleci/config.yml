@@ -61,7 +61,7 @@ jobs:
 
             echo "=== Download Godot 4.8 .NET ==="
             curl --fail --show-error --location --retry 3 --retry-all-errors \
-              "https://downloads.godotengine.org/?version=4.8&flavor=mono_linux_x86_64.zip&platform=linux.64" \
+              "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_mono_linux_x86_64.zip" \
               -o "$HOME/godot-mono.zip"
             test -s "$HOME/godot-mono.zip"
             unzip -q "$HOME/godot-mono.zip" -d "$HOME/godot"
@@ -78,7 +78,11 @@ jobs:
             dotnet restore src/Ultron.Desktop/Ultron.Desktop.csproj --verbosity minimal
 
             echo "=== Import project and compile Godot C# solution ==="
-            "$godot_bin" --headless --editor --path src/Ultron.Desktop --build-solutions --quit --verbose
+            if ! "$godot_bin" --headless --editor --path src/Ultron.Desktop --build-solutions --quit --verbose; then
+              echo "Godot editor build callback failed; running direct MSBuild to expose compiler diagnostics."
+              dotnet build src/Ultron.Desktop/Ultron.Desktop.csproj --configuration Debug --no-restore --verbosity normal
+              exit 1
+            fi
 
             echo "=== Build desktop project ==="
             dotnet build src/Ultron.Desktop/Ultron.Desktop.csproj --configuration Release --no-restore --verbosity minimal
