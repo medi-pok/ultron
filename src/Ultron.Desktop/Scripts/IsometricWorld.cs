@@ -93,8 +93,13 @@ public partial class IsometricWorld : Node3D
             new Vector3(-8.82f, 1.55f, -0.05f), _wallMaterial));
 
         AddPartition(new Vector3(-1.0f, 1.15f, -3.85f), new Vector3(0.10f, 2.25f, 3.8f));
-        AddPartition(new Vector3(4.75f, 1.15f, -2.95f), new Vector3(0.10f, 2.25f, 5.55f));
-        AddPartition(new Vector3(6.2f, 1.15f, 0.05f), new Vector3(5.1f, 2.25f, 0.10f));
+
+        // The meeting room and director nook must remain reachable from the main workspace.
+        // Split the partitions to create human-scale door openings instead of sealed rooms.
+        AddPartition(new Vector3(4.75f, 1.15f, -4.75f), new Vector3(0.10f, 2.25f, 1.95f));
+        AddPartition(new Vector3(4.75f, 1.15f, -1.20f), new Vector3(0.10f, 2.25f, 2.50f));
+        AddPartition(new Vector3(4.55f, 1.15f, 0.05f), new Vector3(1.80f, 2.25f, 0.10f));
+        AddPartition(new Vector3(7.75f, 1.15f, 0.05f), new Vector3(2.00f, 2.25f, 0.10f));
         AddChild(Box("ReceptionFeatureWall", new Vector3(4.0f, 2.0f, 0.12f),
             new Vector3(-5.9f, 1.08f, -5.65f), Material(new Color("#d7ddd7"), 0.9f)));
         AddLabel("ULTRON  /  OFFICE", new Vector3(-5.9f, 2.1f, -5.48f), new Color("#547984"));
