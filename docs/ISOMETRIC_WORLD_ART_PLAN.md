@@ -139,3 +139,29 @@ The goal is a cohesive, calm, contemporary office—not a literal copy of anothe
 ### First scene composition target
 
 A single connected office floor, viewed from a fixed 35–45 degree isometric camera, with clear circulation paths and visible workstations. The first pass should prioritize silhouette, room readability, warm lighting and furniture placement before decorative polish. Add persona characters only after the environment scale and navigation lanes are stable.
+
+
+## Implementation progress — 2026-12-19
+
+### Completed in source
+- Replaced the previous neon placeholder direction with an original warm, modern-office procedural blockout.
+- Added reception, open-plan workstations, glass meeting room, director nook, archive shelving and lounge corner.
+- Added desks, monitors, keyboards, mice, chairs, plants, books, whiteboard and restrained office lighting.
+- Added six approachable persona placeholders.
+- Connected persona status indicators to the current Core orchestrator snapshot. The office displays the same agent state shown by the command-center cards: idle, assigned, working, waiting, approval, succeeded, failed or cancelled.
+- Status visualization is updated on the Godot main thread from the same refresh path as the desktop UI.
+
+### Explicit limitations
+- Persona motion is still ambient; there is no task-specific walking, sitting, collaboration or navigation yet.
+- The office still uses procedural meshes. Candidate free asset packs have not been downloaded, license-checked from their archives or imported.
+- Theme/persona customization and persistent settings are not implemented.
+- The latest GitHub Actions run is the first automated validation attempt for this scene; its result must be checked before claiming a successful build.
+- Windows GUI runtime, Windows x64 export, visual acceptance and performance profiling remain unverified.
+
+### Next Golden Sequence pass
+1. **Inspiration:** review the visual hierarchy, office circulation and role-specific desk placement.
+2. **Build:** refine room composition and implement navigation/seat targets only after task-state semantics are explicit.
+3. **Audit:** verify that every displayed state comes from Core and that emergency stop/pause remain authoritative.
+4. **Test:** run Core tests, Godot headless build and Windows runtime/export gates.
+5. **Debug / Fix:** address actual CI and runtime findings, then repeat the audit and tests.
+6. **Imagine:** plan the next visual and interaction improvements from observed results, not invented progress.
