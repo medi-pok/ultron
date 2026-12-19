@@ -2,9 +2,9 @@ name: Core CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, rewrite/unity-6-migration ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, rewrite/unity-6-migration ]
 
 permissions:
   contents: read
