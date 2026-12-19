@@ -8,7 +8,8 @@ No third-party binary assets are currently confirmed as imported into the applic
   Source: https://mreliptik.itch.io/office-low-poly-pack  
   Declared license: CC0 1.0 Universal.  
   Candidate contents: desks, chairs, laptops, monitors, keyboards, mice, printers, lamps and accessories.  
-  Status: not downloaded/imported; verify archive and included license before use.
+  Verification: official listing checked 2026-12-19; explicitly states CC0 1.0 Universal.
+  Status: license verified; archive not yet downloaded/imported.
 
 - **reodesuxz — Low Poly Office & Tech Pack**  
   Source: https://reodesuxz.itch.io/low-poly-office-tech-pack  
@@ -21,6 +22,13 @@ No third-party binary assets are currently confirmed as imported into the applic
   Listed license: Public Domain / CC0.  
   Candidate contents: office chair, desk, chairs, tables, sofa and bookcase.  
   Status: not downloaded/imported; verify original source files before use.
+
+
+- **Kenney — Furniture Kit** (via Poly Pizza)  
+  Source: https://poly.pizza/bundle/Furniture-Kit-NoG1sEUD1z  
+  Declared license: Public Domain (CC0). The listing describes 100+ furniture and building-material models.  
+  Verification: listing and CC0 license checked 2026-12-19; individual model pages should still be checked before import.  
+  Status: license verified at pack level; not downloaded/imported.
 
 - **Poly Haven**  
   Source: https://polyhaven.com/  
