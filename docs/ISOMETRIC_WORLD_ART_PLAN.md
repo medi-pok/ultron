@@ -98,3 +98,44 @@ Maintain `ASSET_ATTRIBUTION.md` with each imported asset's exact title, creator,
 ## Current implementation status
 
 The current branch `feat/isometric-ai-civilization` contains only an early procedural isometric prototype with placeholder geometry and ambient persona bobbing. It is **not** the final art direction. The updated target is a realistic, slightly modern office. Free asset candidates have not yet been imported or runtime-verified.
+
+
+## Curated public asset shortlist (research pass)
+
+The goal is a cohesive, calm, contemporary office—not a literal copy of another creator's complete scene. Reuse individual props where licensing permits, then compose an original ULTRON layout, palette, signage and room arrangement.
+
+### Preferred starting packs
+
+1. **MrEliptik — Office low poly pack**  
+   Source: https://mreliptik.itch.io/office-low-poly-pack  
+   Declared license: CC0 1.0 Universal.  
+   Useful contents: desks, chairs, laptops, monitors, keyboards, mice, printers, lamps and desktop accessories.  
+   Import status: shortlist only; verify the downloaded archive and retain its license text.
+2. **reodesuxz — Low Poly Office & Tech Pack**  
+   Source: https://reodesuxz.itch.io/low-poly-office-tech-pack  
+   Listing states free personal/commercial use and no attribution required; redistribution of the pack as a standalone pack is prohibited.  
+   Useful contents: office desk/chair, filing cabinet, bookshelf, whiteboard, monitor, laptop, keyboard, mouse, printer, water cooler and plants.  
+   Import status: shortlist only; inspect the included license before bundling modified assets in the app.
+3. **Quaternius — Furniture Pack**  
+   Source: https://poly.pizza/bundle/Furniture-Pack-pgvx8Zkq8v  
+   Listed as Public Domain / CC0.  
+   Useful contents: office chair, desk, chairs, tables, sofa and bookcase.  
+   Import status: shortlist only; verify the source pack and exact files.
+4. **Poly Haven**  
+   Source: https://polyhaven.com/  
+   CC0 library; choose specific materials/HDRIs only where they improve the scene.  
+   Import status: no individual assets selected yet.
+
+### Art-quality and integration rules
+
+- Prefer one coherent low-poly/stylized-realistic family for hero furniture; do not mix incompatible proportions or shading styles.
+- Use a restrained palette: warm white, light oak, soft grey, muted blue/teal and natural plant greens.
+- Compose a readable isometric office with an open-plan core, glass meeting room, director nook, research/engineering desks, archive wall and lounge corner.
+- Add small details (desk clutter, cable management, wall clocks, noticeboards, mugs, books, task lights) selectively; avoid visual noise.
+- Create original ULTRON branding and room layout. Do not reproduce proprietary logos, exact branded interfaces or another game's complete scene.
+- Keep geometry, materials and texture sizes modest; use instancing and shared materials for repeated props.
+- Record every imported file in ASSET_ATTRIBUTION.md; the shortlist is not evidence that files have been downloaded, imported or tested.
+
+### First scene composition target
+
+A single connected office floor, viewed from a fixed 35–45 degree isometric camera, with clear circulation paths and visible workstations. The first pass should prioritize silhouette, room readability, warm lighting and furniture placement before decorative polish. Add persona characters only after the environment scale and navigation lanes are stable.
