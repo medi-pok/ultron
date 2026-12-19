@@ -73,9 +73,21 @@ jobs:
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
           "$GODOT_BIN" --version
       - name: Restore desktop project
+        id: restore-desktop
         run: dotnet restore src/Ultron.Desktop/Ultron.Desktop.csproj --verbosity minimal
       - name: Generate Godot C# solution
+        id: godot-editor-build
+        continue-on-error: true
         shell: bash
         run: '"$GODOT_BIN" --headless --editor --path src/Ultron.Desktop --build-solutions --quit --verbose'
-      - name: Build desktop project
-        run: dotnet build src/Ultron.Desktop/Ultron.Desktop.csproj --configuration Release --no-restore --verbosity minimal
+      - name: Build desktop project and expose compiler diagnostics
+        if: always() && steps.restore-desktop.outcome == 'success'
+        run: dotnet build src/Ultron.Desktop/Ultron.Desktop.csproj --configuration Debug --no-restore --verbosity normal
+      - name: Enforce Godot editor build result
+        if: always()
+        shell: bash
+        run: |
+          if [ "${{ steps.godot-editor-build.outcome }}" != "success" ]; then
+            echo "Godot editor build callback failed. The direct MSBuild step above contains the compiler diagnostics."
+            exit 1
+          fi
