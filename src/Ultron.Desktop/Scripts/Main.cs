@@ -781,8 +781,7 @@ public partial class Main : Control
                 var currentTask = FindActiveTask(agent.Id) ?? FindLatestAgentTask(agent.Id);
                 _isometricWorld.SetAgentTaskState(
                     agent.Id,
-                    GetAgentState(currentTask),
-                    currentTask?.Title);
+                    GetAgentState(currentTask));
             }
         }
 
