@@ -100,10 +100,10 @@ function Import-VerifiedArchive {
         archiveSha256 = (Get-FileHash -LiteralPath $resolvedArchive -Algorithm SHA256).Hash
         importedAtUtc = [DateTime]::UtcNow.ToString("o")
         modelFiles = @($models | ForEach-Object {
-            [System.IO.Path]::GetRelativePath($stage, $_).Replace('\', '/')
+            $_.Substring($stage.Length).TrimStart([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar).Replace('\', '/')
         })
         licenseFiles = @($licenseFiles | ForEach-Object {
-            [System.IO.Path]::GetRelativePath($stage, $_).Replace('\', '/')
+            $_.Substring($stage.Length).TrimStart([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar).Replace('\', '/')
         })
         note = "Review the included license text and confirm redistribution rights before packaging."
     }
