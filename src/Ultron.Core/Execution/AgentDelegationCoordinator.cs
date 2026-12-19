@@ -94,8 +94,16 @@ public sealed class AgentDelegationCoordinator
         WorkItem[] completed;
         try
         {
-            completed = await Task.WhenAll(childTasks.Select(task =>
-                _engine.ExecuteAsync(task.Id, cancellationToken))).ConfigureAwait(false);
+            using var specialistCancellation =
+                CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            completed = await Task.WhenAll(childTasks.Select(async task =>
+            {
+                var result = await _engine.ExecuteAsync(
+                    task.Id, specialistCancellation.Token).ConfigureAwait(false);
+                if (result.Status != WorkItemStatus.Succeeded)
+                    specialistCancellation.Cancel();
+                return result;
+            })).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
