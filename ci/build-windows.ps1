@@ -81,7 +81,25 @@ try {
 
     Write-Host "===== Build Godot C# solution ====="
     & $godot.FullName --headless --editor --path $project --build-solutions --quit --verbose
-    if ($LASTEXITCODE -ne 0) { throw "Godot C# solution build failed with exit code $LASTEXITCODE" }
+    if ($LASTEXITCODE -ne 0) {
+        $godotBuildCode = $LASTEXITCODE
+        $buildLogRoot = Join-Path $env:APPDATA "Godot\mono\build_logs"
+        $latestMsbuildLog = Get-ChildItem -Path $buildLogRoot -Filter "msbuild_log.txt" -Recurse -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+        if ($latestMsbuildLog) {
+            Write-Host "===== Godot MSBuild diagnostics: $($latestMsbuildLog.FullName) ====="
+            Get-Content -LiteralPath $latestMsbuildLog.FullName -Tail 160
+        }
+
+        Write-Host "===== Direct .NET build diagnostics ====="
+        dotnet build (Join-Path $project "Ultron.Desktop.csproj") --configuration Debug --no-restore --verbosity normal
+        $directBuildCode = $LASTEXITCODE
+        if ($directBuildCode -ne 0) {
+            throw "Godot editor build failed ($godotBuildCode); direct .NET build exposed compiler errors (exit $directBuildCode)."
+        }
+        throw "Godot editor build callback failed with exit code $godotBuildCode even though direct .NET build succeeded."
+    }
 
     Write-Host "===== Build Windows desktop project ====="
     dotnet build (Join-Path $project "Ultron.Desktop.csproj") --configuration Release --no-restore --verbosity minimal
