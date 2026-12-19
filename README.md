@@ -1,86 +1,95 @@
 # ULTRON
 
-**ULTRON** is an offline-first Windows desktop environment for coordinating specialized AI agents inside a living 2D simulation.
+**ULTRON** is an offline-first Windows desktop command center for coordinating specialist AI work through a native Godot .NET interface and a C#/.NET core.
 
 > The world is the interface. The orchestration engine is the brain. Local models provide intelligence.
 
-## Product direction
+## Current development branch
 
-- Native Windows x64 desktop application.
-- 2D isometric world built with Godot .NET.
-- C# / .NET 10 core for task orchestration, event publication and policy enforcement.
-- Local inference target: llama.cpp with GGUF models. End-to-end model execution is not yet verified on this branch.
-- SQLite-backed tasks, events and agent memory are planned.
-- Bounded autonomy with explicit approval boundaries.
-- 14B total-parameter model-library target; this is not a simultaneous-loaded-parameter target.
+This branch, `feat/isometric-ai-civilization`, develops the interactive isometric office world while preserving the existing command center. It is a work-in-progress feature branch, not a release candidate.
+
+- Native Godot 4.8 .NET desktop application targeting Windows x64.
+- C# / .NET 10 Core for agent profiles, task lifecycle, bounded execution, delegation, event publication and policy checks.
+- Godot command center with Overview, World, Agents, Tasks, Models, Activity and Settings pages.
+- Procedural modern-office blockout: reception, open work area, meeting room, director nook, archive and lounge.
+- Six friendly AI persona placeholders with status indicators synchronized from the Core orchestrator's task snapshot.
+- Ambient persona movement is visual decoration only; it is not presented as real task progress.
+- Director planning through an injected inference provider; specialist tasks are bounded by policy and routed to Inspector review.
+- Optional local llama.cpp OpenAI-compatible server adapter, restricted to loopback HTTP.
+- Emergency stop, pause/resume dispatch and cancellation controls.
+- Local inference endpoint configuration is distinct from verified server connectivity.
 
 ## Repository layout
 
-- `src/Ultron.Core` — engine-independent domain, task lifecycle, orchestration and process-local events.
-- `src/Ultron.Desktop` — Godot .NET simulation client.
-- `tests/Ultron.Core.Tests` — Core unit tests.
+- `src/Ultron.Core` — engine-independent domain, task orchestration, execution and event contracts.
+- `src/Ultron.Desktop` — Godot .NET desktop application, command-center UI and 3D office scene.
+- `src/Ultron.Inference.LlamaCpp` — loopback-only llama.cpp server adapter.
+- `tests/Ultron.Core.Tests` — Core and inference-adapter unit tests.
 - `config` — safe example configuration.
-- `docs` — architecture, audit, decisions, agent workflow and delivery roadmap.
-- `models` — local model storage placeholder; model weights are excluded from Git.
-- `workspace` — local user project workspace placeholder.
-- `.circleci` and `.github/workflows` — CI configurations.
+- `docs` — architecture, agent roles, quality gates, decisions and roadmap.
+- `ci`, `.circleci`, `.github/workflows` — build and validation scripts.
+- `models`, `data`, `workspace` — local runtime directories; user data, model weights and generated databases are not committed.
 
-## Quick start
-
-Prerequisites:
+## Requirements
 
 - Windows 10/11 x64.
 - .NET 10 SDK.
-- Godot 4.8 .NET (Mono) build.
+- Godot 4.8 .NET (Mono) build and matching export templates for desktop builds.
+- Optional: a separately started local llama.cpp server exposing the OpenAI-compatible chat-completions endpoint.
+
+## Build and test
 
 Run Core tests:
 
-    dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
+```powershell
+dotnet test .\tests\Ultron.Core.Tests\Ultron.Core.Tests.csproj
+```
 
-Open `src/Ultron.Desktop/project.godot` with the Godot 4.8 .NET editor to inspect the current visual prototype.
+Open `src/Ultron.Desktop/project.godot` with the Godot 4.8 .NET editor to run the desktop application from source.
 
-## Current verified state — 2026-12-13
+The Windows export script is `ci/build-windows.ps1`. GitHub Actions validation workflows are under `.github/workflows/`.
 
-The latest Core implementation commit is d58eb34fc9217c01c448f2633eb793193514d4ba on branch feature/agent-team-kaggle; subsequent commits synchronize documentation. [PR #2](https://github.com/medi-pok/ultron/pull/2) remains open, Ready for Review, and unmerged.
+## Implemented versus not yet verified
 
-- **Implemented:** Core agent/task domain, lifecycle orchestration, version-1 event envelope, process-local publisher, serialized mutation/event publication, subscriber isolation, bounded failure diagnostics, event payload validation and backward-compatible parameterless orchestrator construction.
-- **Tested:** CircleCI core-tests passed for the latest PR #2 head (job #317). This is a Core test result, not Windows desktop validation.
-- **Review:** All eight inline Graphify review threads have been resolved with code changes and regression tests. A fresh Graphify re-review is pending.
-- **Not yet connected:** The Godot scene still renders six decorative agents; it is not subscribed to Core events and does not display real task execution.
-- **Not implemented/verified:** SQLite persistence, real worker processes, tool adapters, approval UI, a Kaggle adapter/session, real GGUF inference on Windows, installer and Windows graphical acceptance.
+**Implemented in source:**
+- Agent and task domain models with guarded state transitions.
+- Bounded task execution, cancellation, pause/resume and latched emergency stop.
+- Director plan parsing and validation against registered specialist IDs and policy limits.
+- Specialist delegation followed by Inspector review.
+- Process-local event publication with subscriber-failure diagnostics.
+- Loopback-only llama.cpp HTTP adapter.
+- Native Godot command-center UI and procedural office scene.
+- Persona status indicators driven by actual orchestrator task snapshots.
 
-A separate open draft [PR #1](https://github.com/medi-pok/ultron/pull/1) on branch `circleci-project-setup` contains additional Core/inference work. It is not merged into this branch; do not assume its files are present here. Its CircleCI Core and desktop-smoke checks passed on that PR's own head, which does not prove Windows GUI behavior or end-to-end local inference.
+**Not yet proven by a successful end-to-end runtime test on this branch:**
+- Windows graphical launch, resize behavior and interactive acceptance of every UI control.
+- Godot headless C# build and Windows x64 export for the latest commit.
+- Successful connection to a real local llama.cpp server and real GGUF inference.
+- Real task-event-driven persona navigation, seating and collaboration; current persona movement remains ambient.
+- Theme/persona customization and persistent settings.
+- Imported third-party office assets, persistent SQLite task history, durable agent memory, independent specialist model processes, model download/management and autonomous computer control.
 
-## Agent and Kaggle status
+Six specialist roles are profiles routed through the configured inference provider; they are not six independent model processes. A configured endpoint does not prove that a model server is running or reachable.
 
-The 12 roles in [AGENT_TEAM.md](docs/AGENT_TEAM.md) are documented work roles, not 12 running autonomous processes. No independent worker runtime is connected. The Kaggle Operator in [KAGGLE_OPERATOR.md](docs/KAGGLE_OPERATOR.md) is a design only; no Kaggle session has been started.
+## Safety boundaries
 
-The [Agent Command Center](docs/AGENT_COMMAND_CENTER.md) is specified, but a live feed and synchronized world view are not yet implemented.
-
-## Continuous integration
-
-- CircleCI core-tests succeeded for PR #2 head d58eb34 (job #317).
-- GitHub Actions core-tests failed for the same head before runner allocation (runner_id 0, empty runner name and no steps). This is not evidence of a source test failure; the exact runner-side cause remains unknown.
-- Graphify's fresh review is pending; the eight existing inline review threads are resolved.
-- No result above is a Windows interactive GUI test.
-
-## Safety and privacy
-
-- Model weights and local user data are not committed.
+- The llama.cpp adapter accepts loopback HTTP only; it does not start processes or download models.
 - Unrestricted shell execution is disabled by default.
-- External network access, software installation, destructive file operations and unapproved capabilities require explicit user approval.
-- Keep credentials, tokens, private datasets and sensitive local data out of Git, prompts, logs and event payloads.
-- All file operations must remain inside the explicitly approved ULTRON workspace.
+- External network access, software installation and destructive file operations require approval under policy.
+- Keep credentials, tokens, private datasets and personal data out of Git, prompts, logs and event payloads.
+- File operations must remain inside the explicitly approved ULTRON workspace.
 
 ## Documentation
 
 - [Agent instructions](AGENTS.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Roadmap](docs/ROADMAP.md)
 - [Agent team](docs/AGENT_TEAM.md)
 - [Agent Command Center](docs/AGENT_COMMAND_CENTER.md)
-- [Kaggle Operator](docs/KAGGLE_OPERATOR.md)
-- [Audit and current blockers](docs/AUDIT-2026-12-11.md)
+- [Isometric world art plan](docs/ISOMETRIC_WORLD_ART_PLAN.md)
+- [Asset attribution](ASSET_ATTRIBUTION.md)
+- [Quality gates](docs/ULTRON-UI-QUALITY-GATES.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Current audit](docs/AUDIT-2026-12-11.md)
 
 ## License
 

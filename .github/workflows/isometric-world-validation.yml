@@ -1,0 +1,93 @@
+name: ULTRON Isometric World Validation
+
+on:
+  push:
+    branches:
+      - feat/isometric-ai-civilization
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/Ultron.Desktop/**"
+      - "src/Ultron.Core/**"
+      - "src/Ultron.Inference.LlamaCpp/**"
+      - "tests/**"
+      - ".github/workflows/isometric-world-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ultron-isometric-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-tests:
+    name: Core tests (.NET 10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore tests
+        run: dotnet restore tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
+      - name: Run tests
+        run: dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj --configuration Release --no-restore --logger "trx;LogFileName=ultron-core-tests.trx"
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ultron-core-test-results
+          path: tests/Ultron.Core.Tests/TestResults/
+          if-no-files-found: ignore
+
+  godot-build:
+    name: Godot 4.8 C# headless build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install Godot runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ca-certificates curl unzip \
+            libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxrandr2 libxi6 \
+            libasound2t64 libpulse0 libudev1 libxkbcommon0 libwayland-client0 libgl1
+      - name: Download Godot 4.8 Mono
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$HOME/godot"
+          curl --fail --show-error --location --retry 3 --retry-all-errors \
+            "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_mono_linux_x86_64.zip" \
+            -o "$HOME/godot-mono.zip"
+          unzip -q "$HOME/godot-mono.zip" -d "$HOME/godot"
+          GODOT_BIN="$(find "$HOME/godot" -maxdepth 3 -type f -name 'Godot*linux*' -perm -u+x -print -quit)"
+          test -n "$GODOT_BIN"
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+          "$GODOT_BIN" --version
+      - name: Restore desktop project
+        id: restore-desktop
+        run: dotnet restore src/Ultron.Desktop/Ultron.Desktop.csproj --verbosity minimal
+      - name: Generate Godot C# solution
+        id: godot-editor-build
+        continue-on-error: true
+        shell: bash
+        run: '"$GODOT_BIN" --headless --editor --path src/Ultron.Desktop --build-solutions --quit --verbose'
+      - name: Build desktop project and expose compiler diagnostics
+        if: always() && steps.restore-desktop.outcome == 'success'
+        run: dotnet build src/Ultron.Desktop/Ultron.Desktop.csproj --configuration Debug --no-restore --verbosity normal
+      - name: Enforce Godot editor build result
+        if: always()
+        shell: bash
+        run: |
+          if [ "${{ steps.godot-editor-build.outcome }}" != "success" ]; then
+            echo "Godot editor build callback failed. The direct MSBuild step above contains the compiler diagnostics."
+            exit 1
+          fi
