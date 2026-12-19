@@ -25,6 +25,9 @@ public sealed class InferenceTaskHandler(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (context.Agent.Role != Role)
+            throw new InvalidOperationException(
+                $"Handler role '{Role}' cannot execute an agent with role '{context.Agent.Role}'.");
 
         var specialty = AgentSpecialtyCatalog.Get(context.Agent.Role);
         var systemPrompt =
