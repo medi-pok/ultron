@@ -1,21 +1,44 @@
 # ULTRON asset attribution and provenance
 
-No third-party binary assets are bundled in this commit.
+No third-party binary assets are currently confirmed as imported into the application. The entries below are researched candidates, not bundled assets.
 
-## Approved CC0 candidates (not yet imported)
+## Public asset shortlist
 
-- **Quaternius — LowPoly Robot**  
-  Source: https://getassetpack.com/asset/lowpoly-robot  
-  License: CC0 1.0  
-  Intended use: persona base mesh and animation reference.  
-  Status: candidate only; verify the original download and animation files before import.
+- **MrEliptik — Office low poly pack**  
+  Source: https://mreliptik.itch.io/office-low-poly-pack  
+  Declared license: CC0 1.0 Universal.  
+  Candidate contents: desks, chairs, laptops, monitors, keyboards, mice, printers, lamps and accessories.  
+  Status: not downloaded/imported; verify archive and included license before use.
+
+- **reodesuxz — Low Poly Office & Tech Pack**  
+  Source: https://reodesuxz.itch.io/low-poly-office-tech-pack  
+  Listing states free personal/commercial use and no attribution required; standalone redistribution of the pack is prohibited.  
+  Candidate contents: office desk/chair, filing cabinet, bookshelf, whiteboard, computers, printers, water cooler and plant.  
+  Status: not downloaded/imported; inspect the included license and redistribution terms before packaging.
+
+- **Quaternius — Furniture Pack**  
+  Source: https://poly.pizza/bundle/Furniture-Pack-pgvx8Zkq8v  
+  Listed license: Public Domain / CC0.  
+  Candidate contents: office chair, desk, chairs, tables, sofa and bookcase.  
+  Status: not downloaded/imported; verify original source files before use.
 
 - **Poly Haven**  
-  Source: https://polyhaven.com/license  
-  License: CC0  
-  Intended use: selected environment props, materials and HDRIs.  
-  Status: candidate library; individual asset selections and files are not yet bundled.
+  Source: https://polyhaven.com/  
+  Library license: CC0.  
+  Intended use: selected materials, textures and HDRIs.  
+  Status: no individual assets selected or imported.
+
+## Import record template
+
+For each asset actually imported, record:
+
+- Exact asset title and creator
+- Original source page and direct license text/URL
+- Original filename and local destination
+- License/version and date checked
+- Modifications made
+- Whether redistribution inside the ULTRON installer is permitted
 
 ## Import policy
 
-For every imported asset, add its exact title, creator, source page, license, original filename, local path, modifications and date checked. Do not bundle assets whose individual license or redistribution terms are unclear.
+Use only assets whose individual license permits the intended modification and redistribution in the ULTRON application. Keep original license/readme files where supplied. Do not bundle an asset pack as a standalone substitute for its source download. When redistribution terms are unclear, do not import it. Prefer CC0 assets and original procedural geometry.
