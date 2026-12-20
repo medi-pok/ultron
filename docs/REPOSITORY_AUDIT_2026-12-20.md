@@ -363,3 +363,27 @@ No speculative source patch was made in this pass. The findings require a coordi
 - Unity runtime composition, licensed Editor compile, Windows player build/launch and GUI acceptance.
 
 The repository is not release-ready. The two latest CI checks do not close these architecture/security gates.
+
+
+## Follow-up verification pass 5 — 2026-12-20 16:5x UTC
+
+**Verified branch head before this documentation update:** `ce9ef353d65ebf74724ca8080772802083a8845e`.  
+**Main:** remains at `6aa4cc064b8b2f335c1c4ea459295c5b1f297632`; not modified.
+
+### Fresh CI evidence
+
+- Core CI run [50641827081](https://github.com/medi-pok/ultron/actions/runs/50641827081) completed successfully. Its uploaded TRX artifact was downloaded and inspected: **55 executed, 55 passed, 0 failed, 0 skipped/not executed**.
+- ULTRON Validation run [50641827130](https://github.com/medi-pok/ultron/actions/runs/50641827130) completed successfully with all three jobs:
+  - Core tests (.NET 10).
+  - Godot 4.8 headless build (.NET 10).
+  - Windows x64 export and startup smoke test on Windows Server 2022.
+- The Windows job ran the existing Godot export script, confirmed the generated project assembly loaded, launched the exported executable in headless mode and required it to remain alive for eight seconds (or exit normally). It uploaded the Windows artifact **ultron-windows-x64** (77,002,600 bytes; GitHub-reported SHA-256 `e81c8b3bd39af613de82ca20ee96a4a2a4ffa75cb4bd42c8446718734e37feee`) and diagnostics.
+- These Windows/Godot results are not Unity 6 evidence. The separate `.github/workflows/unity-windows.yml` did not run for this documentation-only commit because its path filters were not matched. The Unity workflow still requires its license secrets before it can build and upload `ultron-unity-windows-x64`.
+
+### Scope reaffirmed
+
+The successful checks do not repair the pass-4 source findings. The application orchestration still performs task saves and event appends as separate calls; Infrastructure still contains an event journal but no concrete durable task repository/atomic task-event unit of work. The Core `TaskExecutionEngine` still dispatches role handlers directly, separately from `AuthorizedToolExecutionService`. Workspace access still opens files by path after validation, leaving a TOCTOU concern. Unity bootstrap/runtime composition remains incomplete.
+
+### Process correction
+
+Do not describe a successful Windows x64 export as a successful Unity player build. Report each engine and workflow separately: Core tests, Godot headless build, Godot Windows export/startup smoke, Unity portable staging, Unity Editor compilation, Unity player build, and GUI acceptance are distinct evidence gates.
