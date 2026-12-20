@@ -163,8 +163,10 @@ namespace Ultron.Application.Ports
         public string? FailureReason { get; }
         public WorkItemExecutionResult(bool succeeded, string summary, string? failureReason = null)
         {
+            if (succeeded && string.IsNullOrWhiteSpace(summary))
+                throw new ArgumentException("Successful execution requires a non-empty result summary.", nameof(summary));
             Succeeded = succeeded;
-            Summary = summary ?? string.Empty;
+            Summary = (summary ?? string.Empty).Trim();
             FailureReason = failureReason;
         }
     }
