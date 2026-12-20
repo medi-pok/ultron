@@ -32,8 +32,18 @@ namespace Ultron.Application.Security
             if (!agent.AllowedToolIds.Any(id => string.Equals(id, request.ToolId, StringComparison.Ordinal)))
                 return ToolAuthorizationDecision.Deny("Tool is not in this agent's explicit capability allow-list.");
 
-            // Any operation carrying a filesystem target must prove that target is inside
-            // the configured workspace, including read-only operations.
+            // File operations have explicit, non-optional targets and fixed risk classes.
+            var isFileRead = string.Equals(request.ToolId, "file.read", StringComparison.Ordinal);
+            var isFileWrite = string.Equals(request.ToolId, "file.write", StringComparison.Ordinal);
+            if (isFileRead || isFileWrite)
+            {
+                if (string.IsNullOrWhiteSpace(request.TargetPath))
+                    return ToolAuthorizationDecision.Deny("Workspace file operations require an explicit target path.");
+                if (isFileRead && request.RiskLevel != ToolRiskLevel.ReadOnly)
+                    return ToolAuthorizationDecision.Deny("File reads must use the read-only risk class.");
+                if (isFileWrite && request.RiskLevel != ToolRiskLevel.WorkspaceWrite)
+                    return ToolAuthorizationDecision.Deny("File writes must use the workspace-write risk class.");
+            }
             if (request.RiskLevel == ToolRiskLevel.WorkspaceWrite && string.IsNullOrWhiteSpace(request.TargetPath))
                 return ToolAuthorizationDecision.Deny("Workspace writes require a target path.");
 
