@@ -73,7 +73,7 @@ namespace Ultron.Domain.Tasks
             return new WorkItem(Guid.NewGuid(), title, description, createdBy, DateTimeOffset.UtcNow);
         }
 
-        public WorkItem WithState(WorkItemStatus status, int? attempt = null, string blockReason = null)
+        public WorkItem WithState(WorkItemStatus status, int? attempt = null, string? blockReason = null)
         {
             return new WorkItem(
                 Id, Title, Description, CreatedBy, CreatedAt, AssignedAgentId,
