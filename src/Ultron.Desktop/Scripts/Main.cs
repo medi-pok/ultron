@@ -353,8 +353,8 @@ public partial class Main : Control
     {
         var page = NewColumn(14);
         page.AddChild(PageHeader(
-            "Living AI Civilization",
-            "Isometric headquarters preview. Persona motion is ambient; task-linked movement will follow real Core events."));
+            "Isometric Office",
+            "Office preview. Persona motion is ambient; task-linked movement will follow real Core events."));
 
         var frame = new PanelContainer
         {
