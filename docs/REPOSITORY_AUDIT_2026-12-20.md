@@ -326,3 +326,40 @@ The first concurrency-test CI attempt was rejected by xUnit analyzer rule xUnit2
 - Per-task gates coordinate calls through one `TaskOrchestrationService` instance only. Multiple service instances/processes require repository-level optimistic concurrency or transactional compare-and-swap.
 - Task persistence and event append are separate interface calls. Failure between them can still create task/event divergence; transactional outbox/unit-of-work support is required before durable production use.
 - The filesystem adapter still uses path-based `File.ReadAllTextAsync` / `File.WriteAllTextAsync`; static symlink checks do not eliminate TOCTOU races.
+
+
+## Follow-up audit and repair pass 4 — 2026-12-20 15:08 UTC
+
+**Audited branch head:** `528ee600010b7b2547113e6f8432df80bad0ad8c`.
+**Main:** not modified.
+
+### Fresh branch validation
+
+The latest documentation-only branch head has fresh successful checks:
+- Core CI run [50614154166](https://github.com/medi-pok/ultron/actions/runs/50614154166): **success**.
+- ULTRON Validation run [50614154161](https://github.com/medi-pok/ultron/actions/runs/50614154161): **success**.
+
+These are workflow conclusions; exact test counts and job-level details must be read from the run jobs before quoting them.
+
+### Additional source-level findings
+
+1. **Legacy Core execution path is not routed through the new authorization gateway.** `TaskExecutionEngine` resolves a role handler and invokes `handler.ExecuteAsync` directly. The newer `AuthorizedToolExecutionService` is a separate service and no wiring was found in the reviewed execution path. The existence of the authorization gateway therefore does not prove all runtime tool execution is authorized. Before tool-capable handlers are enabled, define one enforced execution boundary and add composition-level tests proving no handler can invoke tools around it.
+2. **Workspace file access remains vulnerable to TOCTOU races.** `WorkspaceBoundary.ResolvePath` rejects currently visible reparse-point components, and `WorkspaceFileAccess` re-resolves after creating parent directories. The subsequent `File.ReadAllTextAsync` / `File.WriteAllTextAsync` still opens by path. A path component can change between validation and open. Static symlink regression tests do not prove race resistance. Use platform-specific handle-based no-follow operations (or fail closed where unavailable) and adversarial race tests before claiming a hardened filesystem boundary.
+3. **The durable transaction gap is confirmed in orchestration.** `SubmitAsync`, `AssignAsync`, and task completion paths save task state and append journal events as separate calls. `SqliteEventJournal` commits its append independently and has no shared unit-of-work with the task repository. A failure between calls can leave state and history inconsistent.
+4. **SQLite event journal is not a task repository.** The inspected Infrastructure implementation provides append/read event history only. No concrete durable `ITaskRepository` or atomic task-plus-event transaction was found in the reviewed tree.
+5. **Runtime composition is still incomplete.** Unity bootstrap's documented `Runtime composition: NOT YET WIRED` state remains a blocker; portable assembly staging is not a composed application runtime.
+
+### Repair decision
+
+No speculative source patch was made in this pass. The findings require a coordinated repository/transaction contract and concrete adapter design; changing only the orchestration service or only the SQLite journal would falsely imply atomicity. The next implementation slice should introduce a transaction-capable task/event persistence port, a SQLite implementation that commits both records in one database transaction, and failure-injection tests. In parallel, the legacy Core tool route must be isolated or routed through the single authorization boundary before any tool adapter is registered.
+
+### Gates still open
+
+- Transactional task/event persistence and recovery.
+- Repository-level compare-and-swap across service instances/processes.
+- Handle-based no-follow filesystem access and race tests.
+- Complete audit of every tool invocation route and authorization bypass.
+- Durable approval history and universal pause/emergency-stop enforcement.
+- Unity runtime composition, licensed Editor compile, Windows player build/launch and GUI acceptance.
+
+The repository is not release-ready. The two latest CI checks do not close these architecture/security gates.
