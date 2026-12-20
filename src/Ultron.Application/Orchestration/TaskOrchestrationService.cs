@@ -41,9 +41,7 @@ namespace Ultron.Application.Orchestration
         {
             if (string.IsNullOrWhiteSpace(agentId)) throw new ArgumentException("Agent ID is required.", nameof(agentId));
             var normalizedAgentId = agentId.Trim();
-            var agent = await _agents.FindAsync(normalizedAgentId, cancellationToken).ConfigureAwait(false);
-            if (agent == null)
-                throw new InvalidOperationException("The assigned agent is not registered.");
+            var agent = await RequireAgentAsync(normalizedAgentId, cancellationToken).ConfigureAwait(false);
 
             var current = await RequireTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
             var assigned = TaskStateMachine.Transition(current, WorkItemStatus.Assigned);
@@ -60,6 +58,7 @@ namespace Ultron.Application.Orchestration
             var current = await RequireTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
             if (current.Status != WorkItemStatus.Assigned || string.IsNullOrWhiteSpace(current.AssignedAgentId))
                 throw new InvalidOperationException("Only assigned tasks with an agent can execute.");
+            await RequireAgentAsync(current.AssignedAgentId, cancellationToken).ConfigureAwait(false);
             var running = TaskStateMachine.Transition(current, WorkItemStatus.Running);
             await _tasks.SaveAsync(running, cancellationToken).ConfigureAwait(false);
             await RecordAsync("task.started", running, cancellationToken).ConfigureAwait(false);
@@ -95,6 +94,14 @@ namespace Ultron.Application.Orchestration
             await _tasks.SaveAsync(final, CancellationToken.None).ConfigureAwait(false);
             await RecordAsync(final.Status == WorkItemStatus.Succeeded ? "task.succeeded" : "task.failed", final, CancellationToken.None).ConfigureAwait(false);
             return final;
+        }
+
+        private async Task<AgentDescriptor> RequireAgentAsync(string agentId, CancellationToken token)
+        {
+            var agent = await _agents.FindAsync(agentId, token).ConfigureAwait(false);
+            if (agent == null || !string.Equals(agent.Id, agentId, StringComparison.Ordinal))
+                throw new InvalidOperationException("The assigned agent is not registered.");
+            return agent;
         }
 
         private async Task<WorkItem> RequireTaskAsync(Guid id, CancellationToken token)
