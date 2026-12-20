@@ -9,7 +9,7 @@ ULTRON is an offline-first Windows desktop command center for coordinating six s
 - Existing desktop: Godot 4.8 .NET (Mono).
 - Existing Core and llama.cpp adapter: C# / .NET 10.
 - Migration target: Unity 6.7 LTS, Editor 6000.7.x, stable Mono backend.
-- Persistence target: SQLite for tasks, events, approvals and memory; not implemented.
+- Persistence target: SQLite for tasks, events, approvals and memory; SQLite Infrastructure source exists, but durable runtime composition is not verified.
 - The 14B target is the total installed model-library parameter budget, not a promise to load 14B parameters simultaneously.
 
 The repository `medi-pok/ultron` is the source of truth. Verify live branch, source and checks before relying on prior status notes.
@@ -26,23 +26,26 @@ Prefer small, complete changes. Preserve validation, safety boundaries, accessib
 
 ## 3. Current repository state
 
-Last verified 2026-12-20:
+Last verified 2026-12-20, approximately 10:21 UTC:
 
 - Active task branch: `rewrite/unity-6-migration`.
-- Latest code/test baseline before the current source/config audit fixes: `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79`. The live branch contains later source/config/documentation changes; inspect its current head and CI.
-- Existing source remains a Godot 4.8 .NET application with .NET 10 Core and llama.cpp adapter.
-- Unity migration is still planning and compatibility-audit work. No Unity project, Unity compilation, player build or runtime is verified.
-- GitHub Actions Core CI run `50570972051` passed 54 tests on code/test commit `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79`. This validates the .NET 10 Core/test suite only; later source changes require a fresh run.
-- The second-pass compatibility audit found C# 11/12 syntax and API dependencies that must be ported before Unity Mono can consume the Core.
-- No claim is made here about current PR status or the result of later CI runs; re-check GitHub.
+- Verified branch HEAD: `0c83ba34dba7f00e80c3b8db8309061f0fd00e05`; re-check before each write.
+- Existing desktop source remains Godot 4.8 .NET; Core and llama.cpp adapter remain .NET 10.
+- A Unity project shell exists at `Unity/ULTRON.Unity`. The portable Domain and Application projects target `netstandard2.1` / C# 9, and CI stages their assemblies as Unity plugins. This is not proof of Unity Editor compilation or a working Windows player.
+- GitHub Actions Core CI run `50612385619` passed. The previous recorded repair wave reported 18 portable tests and 55 Core tests passing; verify exact current test totals from the latest run before quoting them.
+- Unity Portable Integration run `50612385696` passed all seven job steps: portable tests, Application build, assembly staging and bootstrap reference checks.
+- Unity Windows Player run `50612384399` failed with zero jobs reported. The workflow metadata currently exposes its name as the path `.github/workflows/unity-windows.yml`, unlike the declared display name. The cause is unresolved; do not blame the Unity license or claim a player build ran.
+- ULTRON Validation run `50612385644` was still in progress at the last check. Re-check before reporting.
+- The full Unity player build, Unity runtime composition, Windows player launch and GUI acceptance remain unverified.
 
 ## 4. Architecture and product rules
 
-- Keep domain/application logic independent of Godot, UI, SQLite and model-provider types.
+- Keep domain/application logic independent of Godot, Unity, UI, SQLite and model-provider types.
 - Put external systems behind narrow interfaces/adapters.
 - Keep model weights and user data outside Git.
 - Do not conflate the six runtime specialist roles with the 12 engineering/workforce role definitions.
-- Core events are process-local and non-durable. The desktop currently reads task snapshots and the legacy task-change notification; it is not subscribed to the Core event publisher.
+- The portable Domain task model is authoritative. Core's legacy `WorkItem` record remains a compatibility DTO; do not add independent lifecycle rules to it. Convert at explicit boundaries and delegate validation/transitions to Domain.
+- Core events are process-local and non-durable. The Godot desktop currently reads task snapshots and the legacy task-change notification; it is not subscribed to the versioned Core event publisher.
 - The office is a projection of real task state, never the source of truth.
 - Ambient persona motion is decorative. Do not label it task-driven navigation or collaboration.
 - Do not claim local inference works until a real GGUF model completes an end-to-end test on the target platform.
@@ -81,16 +84,30 @@ A documented role is not a running agent. A worker may be labelled **running** o
 
 Never invent agent activity, tool calls, test results, Kaggle sessions, installer outputs or Windows validation.
 
-## 8. Testing and reporting
+## 8. Verified repair skills and regression lessons
+
+Apply these patterns to future work; they are based on changes and checks observed in this repository, not generic promises:
+
+1. **Portable dependency direction:** Domain has no engine/storage dependency. Application references Domain and targets `netstandard2.1` / C# 9. SQLite belongs in Infrastructure, which references Application. Do not add SQLite packages to Domain or Application.
+2. **Unity plugin staging:** build Domain and Application for `netstandard2.1`, stage both DLLs under `Unity/ULTRON.Unity/Assets/Plugins/ULTRON/`, and validate the bootstrap imports. A grep/staging workflow is only a portable integration check; exact Unity Editor compilation and player startup are separate gates.
+3. **One task policy authority:** Core's compatibility `TaskStateMachine` and `WorkItem.Create` delegate to Domain. Keep all new validation and transition policy in Domain; eliminate the duplicate Core record only after every caller and compatibility contract has been migrated.
+4. **Typed file arguments:** `file.read` / `file.write` must use `WorkspaceFileArguments`, fixed risk classes and an authorization target matching the typed relative path. Reject free-form input for file tools. Never treat caller-supplied text as an authorized path.
+5. **Authorization is execution-time:** capability allow-lists, workspace resolution and approval checks must run at the central execution gateway immediately before dispatch. A declared role or interface alone does not enforce permissions.
+6. **Filesystem caveat:** checking reparse points and resolving a path twice reduces obvious traversal/link attacks but does not eliminate time-of-check/time-of-use races. Do not call this race-safe until the platform adapter uses handle-based, no-follow operations (or an equivalently strong OS-specific design) and adversarial tests prove it.
+7. **Agent identity caveat:** a non-empty agent ID is not proof that an agent exists. Task assignment must query a mandatory agent directory and reject unknown identities; never make this dependency optional or silently bypass it.
+8. **Failure finalization:** executor exceptions and cancellation races must leave a persisted terminal task state and matching event, using a non-cancelled token for finalization after execution has begun.
+9. **CI diagnosis:** when a workflow run has zero jobs and the registered workflow name falls back to its path, investigate workflow parsing/registration before investigating runner steps or secrets. Preserve the failure evidence; do not infer a cause from a missing job log.
+
+## 9. Testing and reporting
 
 - Read implementation and tests before editing.
 - Add regression tests for each fixed defect.
 - Run checks supported by the environment and report exact commands/results.
-- Separate Core CI, Godot headless build, Windows export, interactive GUI testing, installer testing, Unity compilation and real model inference.
+- Separate Core CI, portable Unity validation, Unity Editor compilation, Unity Windows player build, Godot headless build, Windows export, interactive GUI testing, installer testing and real model inference.
 - Preserve failing evidence. If a check cannot run, say **not run** and why.
-- A .NET 10 test pass does not prove Unity compatibility or Windows runtime correctness.
+- A .NET 10 test pass or portable assembly staging pass does not prove Unity compatibility or Windows runtime correctness.
 
-## 9. Documentation maintenance
+## 10. Documentation maintenance
 
 Keep these aligned with source and live CI:
 
@@ -103,6 +120,6 @@ Keep these aligned with source and live CI:
 - `docs/KAGGLE_OPERATOR.md`: integration state and approvals.
 - `docs/DECISIONS/`: accepted decisions; do not silently rewrite them. Add an ADR for material changes.
 
-## 10. Completion report
+## 11. Completion report
 
 State what changed, branch/commit, checks actually run, remaining blockers and any approval needed. Do not claim work continues in the background unless a real persistent worker or automation has been configured and verified.
