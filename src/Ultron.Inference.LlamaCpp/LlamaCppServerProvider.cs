@@ -124,7 +124,7 @@ public sealed class LlamaCppServerProvider : IInferenceProvider, IDisposable
                 errorBody = errorBody[..512];
 
             throw new HttpRequestException(
-                $"Local llama.cpp server returned HTTP {(int)response.StatusCode}: {errorBody}",
+                $"Local llama.cpp server returned HTTP {(int)response.StatusCode}. See restricted diagnostic logs.",
                 null,
                 response.StatusCode);
         }
