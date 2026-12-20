@@ -113,6 +113,8 @@ The six roles currently share the configured inference-provider architecture; th
 - [Agent Command Center](docs/AGENT_COMMAND_CENTER.md)
 - [Unity migration plan](docs/UNITY_MIGRATION_PLAN.md)
 - [Unity compatibility audit](docs/UNITY_COMPATIBILITY_AUDIT.md)
+- [Repository audit — 2026-12-20](docs/REPOSITORY_AUDIT_2026-12-20.md)
+- [Unity migration decision (ADR 0002)](docs/DECISIONS/0002-unity-6-migration.md)
 - [Isometric world art plan](docs/ISOMETRIC_WORLD_ART_PLAN.md)
 - [Asset attribution](ASSET_ATTRIBUTION.md)
 - [UI quality gates](docs/ULTRON-UI-QUALITY-GATES.md)
