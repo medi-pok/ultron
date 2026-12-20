@@ -2,109 +2,110 @@
 
 ## Product goal
 
-ULTRON is a standalone Windows desktop application that visualizes and coordinates specialized AI agents. The 2D world is intended to be a truthful operational view: agent positions and animations must be derived from actual task, inference, waiting and approval states.
+ULTRON is an offline-first Windows desktop command center for six specialist AI roles. Its long-term target is a truthful operational interface, local inference, bounded collaboration, durable memory and a 3D office. The orchestration layer—not the simulation or language model—is the source of truth.
+
+The current migration branch, `rewrite/unity-6-migration`, is an architecture/compatibility effort. The committed desktop is still Godot 4.8 .NET; Unity 6.7 has not yet been implemented or compiled.
 
 ## Architectural boundaries
 
-- **Desktop / Godot .NET:** rendering, input, world navigation, HUD and operator controls.
-- **Core / .NET 10:** domain models, task lifecycle, orchestration contracts, process-local events and policy definitions.
-- **AI adapters:** local inference providers (target: llama.cpp with GGUF), model catalog, resource-aware loading and scheduling.
-- **Storage adapters:** SQLite persistence, event history, artifact metadata and retrieval.
-- **Tools:** explicitly registered capabilities with per-agent allowlists and permission checks.
-- **Installer / host:** Windows packaging, first-run setup, diagnostics and updates.
+- **Portable Domain/Application (target):** agent/task models, lifecycle, planning contracts, orchestration, policies and use cases. No Unity or Godot dependencies.
+- **Desktop:** current Godot 4.8 .NET application; future Unity 6.7 UI, rendering, input, navigation and operator controls.
+- **Inference adapter:** current loopback-only llama.cpp HTTP adapter behind `IInferenceProvider`.
+- **Storage adapter (planned):** SQLite persistence, event history, approvals, settings, artifact metadata and memory retrieval.
+- **Tool adapters (planned):** registered capabilities with capability-based allowlists, workspace scope, risk tiers and approval checks.
+- **Host/installer (planned):** Windows packaging, first-run setup, diagnostics and updates.
 
-Core must not depend on Godot, llama.cpp, SQLite or UI types. Adapters depend inward on Core contracts.
+Keep dependencies pointed inward. Core must not depend on an engine, storage implementation, model runtime or UI types.
 
-## Agent identity: two separate concepts
+## Runtime roles and engineering roles
 
-The application Core currently defines six simulated agent roles: Director, Researcher, Engineer, Analyst, Inspector and Archivist. The 12 roles in [AGENT_TEAM.md](AGENT_TEAM.md) are engineering/workforce responsibilities for building and reviewing ULTRON. They are not 12 runtime agents and do not imply 12 active processes or models.
+The application defines six runtime specialist roles: Director, Researcher, Engineer, Analyst, Inspector and Archivist. The 12 engineering/workforce roles in [AGENT_TEAM.md](AGENT_TEAM.md) describe project responsibilities; they are not 12 runtime agents or active processes.
 
-Agent identities do not imply six simultaneously loaded models. A future model router may serve multiple roles through one shared inference scheduler.
+The six runtime profiles currently share the configured inference-provider architecture. They are not six independent model processes.
 
-## Model library and resource policy
+## Model and hardware policy
 
-The product target is a 14B total-parameter model library (sum of parameter counts of installed models), not a requirement to load 14B parameters simultaneously. Model files live outside the application install directory. Runtime resource tracking must account for model weights, context/KV cache, RAM, VRAM, CPU/GPU offload and request queue depth.
+The product target is a 14B total-parameter model library, not a requirement to load 14B parameters simultaneously. Model files and user data remain outside the application install directory and Git.
 
-Initial example settings are conservative for an 8GB VRAM GPU: one active model and one inference request at a time. These are starting settings, not validated performance claims. Actual concurrency must be selected after hardware benchmarks.
+The example configuration uses conservative starting limits for an 8 GB VRAM GPU: one active model, one concurrent inference request and bounded system/GPU memory. These are configuration targets, not measured performance claims. Benchmark actual model, context/KV cache, RAM, VRAM, CPU/GPU offload and queue depth before changing concurrency.
 
 ## Bounded autonomy and security
 
-Automatic behavior may include planning, delegation, bounded retries, approved workspace reads/writes and status reporting once those capabilities are implemented and explicitly allowlisted.
+Current Core source supports bounded in-process task execution, planning/delegation, pause, cancellation and a latched emergency stop. It does **not** contain production file/network/shell tool adapters.
 
-Approval is required by default for external network access, software installation, destructive file operations and capabilities not explicitly allowlisted. Unrestricted shell execution is disabled.
+For future tools:
+- Require explicit capability registration and per-agent allowlists.
+- Validate all paths and enforce the operator-approved workspace.
+- Require approval by default for external network access, software installation, destructive file operations and capabilities not explicitly allowlisted.
+- Log actor, task, capability, scope, approval and outcome without logging secrets.
+- Support cancellation and distinguish requested actions from verified completion.
+- Keep unrestricted shell execution disabled.
 
-Every tool adapter must validate paths, enforce workspace boundaries, log actions, support cancellation and distinguish a requested action from a completed action. A stop request must prevent new dispatch; cancellation of active work is cooperative unless the worker can confirm termination.
+A model-generated plan is untrusted input. It cannot grant its own permissions or create new capabilities.
 
-## Truthful simulation
+## Truthful operational state
 
-- **Working** means a real executor or inference request is active and has a current heartbeat.
+- **Working** means a real executor/inference request is active.
 - **Waiting** means a recorded dependency or resource wait exists.
-- **Needs approval** means a concrete approval request is pending.
+- **Needs approval** means a concrete approval decision is pending.
 - **Idle** means no active task is assigned.
-- **Offline / Unknown** is shown when no worker or trustworthy heartbeat is available.
-- **Success** is recorded only after an executor returns a verified result.
+- **Unknown/Offline** is used when no trustworthy worker status exists.
+- **Success** is recorded only after an executor returns a result.
 
-Decorative movement, demo events and role definitions must never be presented as real work.
+Decorative movement, sample data and role definitions must never be presented as real work. The current Godot personas move ambiently; their status indicators are updated from the current in-memory orchestrator snapshot. They do not yet navigate between stations based on tasks.
 
 ## Event architecture — current implementation
 
-Core currently contains:
-
+Core contains:
 - A version-1 `UltronEvent` envelope with event ID, UTC timestamp, event type, source, summary and optional agent/task/status fields.
 - Four event types: agent registered, task submitted, task assigned and task status changed.
-- An `IUltronEventPublisher` interface and process-local `InMemoryUltronEventPublisher`.
-- `TaskOrchestrator` publication after successful agent/task mutations.
-- Unit tests for lifecycle event publication, invalid transitions and envelope metadata.
+- `IUltronEventPublisher` and process-local `InMemoryUltronEventPublisher`.
+- Task lifecycle publication after successful orchestrator mutations.
+- Subscriber isolation, serialized mutation/publication, bounded subscriber/publisher failure diagnostics and event-type payload validation.
 
-Current limitations:
+The current publisher is synchronous and process-local. It is not a durable queue, event store, message broker or cross-process transport. The current Godot UI is **not subscribed to this publisher**: it listens to the legacy `TaskChanged` callback and reads orchestrator snapshots. Its activity list is an in-memory UI feed, not a durable event history.
 
-- Events are in memory only; there is no durable event store, replay cursor or cross-process transport.
-- Event subscribers are invoked synchronously. The current implementation has open review findings for subscriber exceptions and concurrent publication ordering; see the audit before extending consumers.
-- Event creation does not yet enforce all required fields for each event type.
-- The Godot client is not subscribed to this event publisher. Its current character movement remains decorative.
+## Persistence and memory
 
-Do not treat this as a completed live Command Center.
+SQLite, schema migrations, backup/restore, durable task/event history and long-term memory are planned, not implemented. Model weights and user artifacts are stored separately from the database. Memory must have provenance, confidence, retention/deletion controls and must never store credentials or secrets.
 
-## Persistence
+## Intelligence target
 
-SQLite is planned for agents, tasks, events, approvals, model metadata, settings and artifact indexes. Model weights and user artifacts are stored separately. Versioned schema migrations and backup/restore checks are required before persistent release.
+“Luna-level intelligence” is a product aspiration, not a claim of current capability. The intended model-independent cognitive loop is:
 
-## Current implementation status
+`observe → reason → plan → request permission → execute → verify → reflect`
 
-**Implemented in the current PR #2 branch:**
+It should be evaluated through task completion, provenance/groundedness, tool-policy compliance, recovery, latency and memory precision/recall. No claim of AGI or guaranteed autonomy is implied.
 
-- Core agent and task domain types.
-- Explicit task lifecycle transition rules.
-- In-memory task/agent coordinator.
+## Current implementation and validation
+
+**Implemented in source:**
+- Agent profiles, task lifecycle and in-memory orchestrator.
 - Provider-neutral inference interface.
-- Balanced-autonomy configuration defaults.
-- Version-1 Core event envelope and process-local publisher.
-- Task lifecycle event publication.
-- Initial Godot world scene with six visual placeholders.
-- Core unit tests, including event publisher tests.
+- Bounded execution and operator pause/emergency-stop controls.
+- Director plan parsing/validation, bounded specialist delegation and Inspector review.
+- Loopback-only llama.cpp adapter source.
+- Version-1 process-local event publisher.
+- Godot command-center UI and procedural isometric office prototype.
 
-**Separate, unmerged work:**
+**Test evidence:** GitHub Actions Core CI passed 52 tests on commit `53bd595217dbae1eecb8bbb9c994050a71dceb5c`. This is a .NET 10 Core/test result only.
 
-- PR #1 on `circleci-project-setup` contains additional Core execution and a loopback llama.cpp HTTP adapter. It remains an open draft and is not part of this branch until merged.
+**Not implemented or not verified:** Unity project/compile/player, SQLite, durable memory, tool execution, independent workers, cross-process events, task-driven persona navigation, real GGUF inference on Windows, Windows GUI acceptance, installer/uninstaller.
 
-**Not implemented or not verified:**
+## Unity migration constraints
 
-- Production llama.cpp/GGUF loading and end-to-end local inference on Windows.
-- SQLite persistence and migrations.
-- Model catalog discovery, resource-aware routing and scheduling.
-- Real worker processes and cross-process event transport.
-- Task-driven Godot navigation, live text feed and synchronized Command Center.
-- Tool execution adapters, approval queue and enforced workspace permissions.
-- Kaggle integration.
-- Installer, first-run wizard and Windows graphical acceptance.
+Both current runtime libraries still target `net10.0`. The migration audit records C# 11/12 syntax and API dependencies that are not part of the conservative Unity 6.7 C# 9 / .NET Standard 2.1 surface. Do not import the existing .NET 10 assemblies into Unity. Port Domain/Application deliberately, retain regression coverage, and prove compilation inside the exact pinned Unity Mono editor before implementing the Unity interface.
 
-## Build prerequisites
+See [UNITY_MIGRATION_PLAN.md](UNITY_MIGRATION_PLAN.md) and [UNITY_COMPATIBILITY_AUDIT.md](UNITY_COMPATIBILITY_AUDIT.md).
+
+## Existing Godot build prerequisites
 
 - Windows 10/11 x64.
 - .NET 10 SDK.
-- Godot 4.8 .NET (Mono) editor/runtime for the desktop project.
-- Visual Studio 2022 or newer with .NET desktop development workload (optional; Rider or CLI are also possible).
+- Godot 4.8 .NET (Mono) editor and matching export templates.
 
-Open the desktop project with the .NET edition of Godot. Core tests can be run with:
+Run Core tests:
 
-    dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
+```powershell
+dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
+```
