@@ -157,7 +157,7 @@ public partial class Main : Control
         if (string.IsNullOrWhiteSpace(endpoint)
             || !Uri.TryCreate(endpoint, UriKind.Absolute, out var serverUri)
             || !serverUri.IsLoopback
-            || (serverUri.Scheme != Uri.UriSchemeHttp && serverUri.Scheme != Uri.UriSchemeHttps)
+            || !string.Equals(serverUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
             || !string.IsNullOrEmpty(serverUri.UserInfo)
             || !string.IsNullOrEmpty(serverUri.Query)
             || !string.IsNullOrEmpty(serverUri.Fragment))
