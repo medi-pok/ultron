@@ -5,8 +5,10 @@ on:
     branches:
       - main
       - fix/pr1-main-integration
+      - rewrite/unity-6-migration
   push:
     branches:
+      - rewrite/unity-6-migration
       - feat/ultron-command-center-ui
   workflow_dispatch:
 
