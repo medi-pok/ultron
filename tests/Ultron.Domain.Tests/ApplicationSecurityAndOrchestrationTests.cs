@@ -104,6 +104,23 @@ namespace Ultron.Domain.Tests
         }
 
         [Fact]
+        public void WorkspaceBoundaryRejectsDirectoryAndFileSymbolicLinks()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
+            var outside = Path.Combine(Path.GetTempPath(), "ultron-outside-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(outside);
+            var outsideFile = Path.Combine(outside, "secret.txt");
+            File.WriteAllText(outsideFile, "outside");
+            var boundary = new WorkspaceBoundary(root);
+
+            Directory.CreateSymbolicLink(Path.Combine(root, "linked-directory"), outside);
+            File.CreateSymbolicLink(Path.Combine(root, "linked-file.txt"), outsideFile);
+
+            Assert.Throws<UnauthorizedAccessException>(() => boundary.ResolvePath("linked-directory/secret.txt"));
+            Assert.Throws<UnauthorizedAccessException>(() => boundary.ResolvePath("linked-file.txt"));
+        }
+
+        [Fact]
         public async Task WorkspaceFileAccessReadsAndWritesInsideWorkspace()
         {
             var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
