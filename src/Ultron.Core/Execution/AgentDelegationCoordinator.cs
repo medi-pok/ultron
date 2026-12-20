@@ -186,17 +186,17 @@ public sealed class AgentDelegationCoordinator
             return new DelegationExecutionResult(
                 currentParent, completed, currentReview, "Inspector review was cancelled.");
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             var currentReview = _orchestrator.GetTask(review.Id);
             if (currentReview.Status is WorkItemStatus.Assigned or WorkItemStatus.Running)
                 currentReview = _orchestrator.Transition(
-                    review.Id, WorkItemStatus.Failed, "Inspector execution failed due to an internal error. See restricted diagnostic logs.");
+                    review.Id, WorkItemStatus.Failed, "Inspector execution failed due to an internal error.");
 
             var currentParent = _orchestrator.GetTask(directorTaskId);
             if (currentParent.Status == WorkItemStatus.Running)
                 currentParent = _orchestrator.Transition(
-                    directorTaskId, WorkItemStatus.Failed, "Inspector execution failed due to an internal error. See restricted diagnostic logs.");
+                    directorTaskId, WorkItemStatus.Failed, "Inspector execution failed due to an internal error.");
             return new DelegationExecutionResult(
                 currentParent, completed, currentReview, "Inspector review failed unexpectedly.");
         }
