@@ -81,7 +81,21 @@ try {
 
     Write-Host "===== Build Godot C# solution ====="
     & $godot.FullName --headless --editor --path $project --build-solutions --quit --verbose
-    if ($LASTEXITCODE -ne 0) { throw "Godot C# solution build failed with exit code $LASTEXITCODE" }
+    $godotBuildExit = $LASTEXITCODE
+    if ($godotBuildExit -ne 0) {
+        $buildLogRoot = Join-Path $env:APPDATA "Godot\\mono\\build_logs"
+        $msbuildLogs = @(Get-ChildItem -Path $buildLogRoot -Filter "msbuild_log.txt" -Recurse -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending)
+        if ($msbuildLogs.Count -gt 0) {
+            $diagnosticLog = Join-Path $diagnostics "godot-msbuild-error.log"
+            Copy-Item -LiteralPath $msbuildLogs[0].FullName -Destination $diagnosticLog -Force
+            Write-Host "===== Captured Godot MSBuild diagnostics: $($msbuildLogs[0].FullName) ====="
+            Get-Content -LiteralPath $diagnosticLog -Tail 250
+        } else {
+            Write-Warning "Godot failed but no MSBuild diagnostic log was found under $buildLogRoot"
+        }
+        throw "Godot C# solution build failed with exit code $godotBuildExit"
+    }
 
     Write-Host "===== Build Windows desktop project ====="
     dotnet build (Join-Path $project "Ultron.Desktop.csproj") --configuration Release --no-restore --verbosity minimal
