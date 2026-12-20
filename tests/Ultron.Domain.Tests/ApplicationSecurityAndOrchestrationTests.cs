@@ -135,7 +135,7 @@ namespace Ultron.Domain.Tests
             var result = await gateway.ExecuteAsync(
                 new ToolInvocationRequest(
                     new ToolAuthorizationRequest("agent-a", "file.read", ToolRiskLevel.ReadOnly, "notes/readme.txt"),
-                    "read"),
+                    new WorkspaceFileArguments(WorkspaceFileOperation.ReadText, "notes/readme.txt")),
                 CancellationToken.None);
 
             Assert.True(result.Executed);
