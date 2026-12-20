@@ -25,11 +25,11 @@ namespace Ultron.Domain.Tasks
         public string Description { get; }
         public string CreatedBy { get; }
         public DateTimeOffset CreatedAt { get; }
-        public string AssignedAgentId { get; }
+        public string? AssignedAgentId { get; }
         public WorkItemStatus Status { get; }
         public int Attempt { get; }
-        public string ResultSummary { get; }
-        public string BlockReason { get; }
+        public string? ResultSummary { get; }
+        public string? BlockReason { get; }
         public Guid? ParentTaskId { get; }
         public int DelegationDepth { get; }
 
@@ -39,11 +39,11 @@ namespace Ultron.Domain.Tasks
             string description,
             string createdBy,
             DateTimeOffset createdAt,
-            string assignedAgentId = null,
+            string? assignedAgentId = null,
             WorkItemStatus status = WorkItemStatus.Queued,
             int attempt = 0,
-            string resultSummary = null,
-            string blockReason = null,
+            string? resultSummary = null,
+            string? blockReason = null,
             Guid? parentTaskId = null,
             int delegationDepth = 0)
         {
