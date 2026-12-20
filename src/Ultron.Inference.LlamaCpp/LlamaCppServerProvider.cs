@@ -36,6 +36,13 @@ public sealed class LlamaCppServerProvider : IInferenceProvider, IDisposable
     {
     }
 
+    internal LlamaCppServerProvider(
+        Uri serverBaseUri,
+        HttpClient httpClient)
+        : this(serverBaseUri, "local-model", httpClient, ownsHttpClient: false)
+    {
+    }
+
     private LlamaCppServerProvider(
         Uri serverBaseUri,
         string modelId,
