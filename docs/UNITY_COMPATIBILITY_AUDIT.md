@@ -123,7 +123,7 @@ This list is an additional inventory, not a complete compatibility certificate. 
 ## Third-pass behavior review — 2026-12-20
 
 - The specialist coordinator previously cancelled sibling tasks when a handler returned a non-success result, but an unexpected exception thrown by `TaskExecutionEngine.ExecuteAsync` did not cancel siblings immediately. This could leave sibling work running while `Task.WhenAll` waited. The coordinator now cancels the linked specialist token on both non-success results and exceptions.
-- A regression test, `UnexpectedSpecialistExceptionCancelsRunningSibling`, was added. The test passed in GitHub Actions run [50570972051](https://github.com/medi-pok/ultron/actions/runs/50570972051).
+- Regression tests `UnexpectedSpecialistExceptionCancelsRunningSibling` and `EmergencyStopAndDisposeCanRaceWithoutThrowing` passed in GitHub Actions run [50570972051](https://github.com/medi-pok/ultron/actions/runs/50570972051), which reported 54 passed, 0 failed, 0 skipped.
 - The Godot UI reads orchestrator snapshots and the legacy `TaskChanged` callback. It does not subscribe to `IUltronEventPublisher`. Its activity feed is in-memory and retains ten entries.
 - The 3D persona status labels reflect task snapshots, but persona movement remains ambient and is not task-driven navigation or collaboration.
 - The llama.cpp provider's default-created `HttpClient` disables automatic redirects. The optional injected `HttpClient` is a trusted dependency-injection seam; callers supplying one must also disable redirects to preserve the loopback-only network boundary. This boundary needs an explicit test/contract before the adapter is treated as a general-purpose production component.
