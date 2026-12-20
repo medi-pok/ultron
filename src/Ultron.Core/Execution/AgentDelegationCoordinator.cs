@@ -123,7 +123,7 @@ public sealed class AgentDelegationCoordinator
                 .Where(task => task.ParentTaskId == directorTaskId).ToArray(), null,
                 "Delegation was cancelled.");
         }
-        catch (Exception exception)
+        catch (Exception)
         {
             var current = _orchestrator.GetTask(directorTaskId);
             if (current.Status == WorkItemStatus.Running)
