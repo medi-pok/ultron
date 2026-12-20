@@ -54,7 +54,8 @@ namespace Ultron.Application.Security
                 request.Authorization.ToolId,
                 request.Authorization.RiskLevel,
                 resolvedPath,
-                request.Input);
+                request.Input,
+                request.WorkspaceFile);
             var output = await _invoker.InvokeAsync(invocation, cancellationToken).ConfigureAwait(false);
             return new ToolExecutionResult(true, false, output, "Tool executed after authorization.");
         }
