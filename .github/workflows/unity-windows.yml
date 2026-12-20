@@ -49,7 +49,8 @@ jobs:
 
       - name: Explain license gate
         if: ${{ env.UNITY_LICENSE == '' }}
-        run: |\n          echo "SKIPPED: configure UNITY_LICENSE (and UNITY_EMAIL/UNITY_PASSWORD if required) to build the Unity player."
+        run: |
+          echo "SKIPPED: configure UNITY_LICENSE (and UNITY_EMAIL/UNITY_PASSWORD if required) to build the Unity player."
 
       - name: Build Unity 6.7.1f1 Windows x64 player
         if: ${{ env.UNITY_LICENSE != '' }}
