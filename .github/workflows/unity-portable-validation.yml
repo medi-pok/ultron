@@ -1,0 +1,59 @@
+name: Unity Portable Integration
+
+on:
+  push:
+    branches:
+      - rewrite/unity-6-migration
+    paths:
+      - 'src/Ultron.Domain/**'
+      - 'src/Ultron.Application/**'
+      - 'src/Ultron.Infrastructure/**'
+      - 'tests/Ultron.Domain.Tests/**'
+      - 'Unity/ULTRON.Unity/Assets/Scripts/**'
+      - '.github/workflows/unity-portable-validation.yml'
+  pull_request:
+    branches:
+      - rewrite/unity-6-migration
+    paths:
+      - 'src/Ultron.Domain/**'
+      - 'src/Ultron.Application/**'
+      - 'src/Ultron.Infrastructure/**'
+      - 'tests/Ultron.Domain.Tests/**'
+      - 'Unity/ULTRON.Unity/Assets/Scripts/**'
+      - '.github/workflows/unity-portable-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-unity-contract:
+    name: Build portable contracts and verify Unity plugin inputs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test Domain, Application and Infrastructure
+        run: dotnet test tests/Ultron.Domain.Tests/Ultron.Domain.Tests.csproj --configuration Release
+
+      - name: Build portable Application
+        run: dotnet build src/Ultron.Application/Ultron.Application.csproj --configuration Release --no-restore
+
+      - name: Stage Unity managed plugins
+        run: |
+          mkdir -p Unity/ULTRON.Unity/Assets/Plugins/ULTRON
+          cp src/Ultron.Domain/bin/Release/netstandard2.1/Ultron.Domain.dll Unity/ULTRON.Unity/Assets/Plugins/ULTRON/
+          cp src/Ultron.Application/bin/Release/netstandard2.1/Ultron.Application.dll Unity/ULTRON.Unity/Assets/Plugins/ULTRON/
+          test -s Unity/ULTRON.Unity/Assets/Plugins/ULTRON/Ultron.Domain.dll
+          test -s Unity/ULTRON.Unity/Assets/Plugins/ULTRON/Ultron.Application.dll
+
+      - name: Verify Unity references portable contracts
+        run: |
+          grep -q 'using Ultron.Domain.Tasks;' Unity/ULTRON.Unity/Assets/Scripts/UltronBootstrap.cs
+          grep -q 'using Ultron.Application.Orchestration;' Unity/ULTRON.Unity/Assets/Scripts/UltronBootstrap.cs
