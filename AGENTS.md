@@ -29,12 +29,12 @@ Prefer small, complete changes. Preserve validation, safety boundaries, accessib
 Last verified 2026-12-20, approximately 10:21 UTC:
 
 - Active task branch: `rewrite/unity-6-migration`.
-- Verified branch HEAD: `0c83ba34dba7f00e80c3b8db8309061f0fd00e05`; re-check before each write.
+- Verified branch HEAD at 10:25 UTC: `b0a4080d13a57ae14a57923adf746874d676fa30`; re-check before each write.
 - Existing desktop source remains Godot 4.8 .NET; Core and llama.cpp adapter remain .NET 10.
 - A Unity project shell exists at `Unity/ULTRON.Unity`. The portable Domain and Application projects target `netstandard2.1` / C# 9, and CI stages their assemblies as Unity plugins. This is not proof of Unity Editor compilation or a working Windows player.
 - GitHub Actions Core CI run `50612385619` passed. The previous recorded repair wave reported 18 portable tests and 55 Core tests passing; verify exact current test totals from the latest run before quoting them.
 - Unity Portable Integration run `50612385696` passed all seven job steps: portable tests, Application build, assembly staging and bootstrap reference checks.
-- Unity Windows Player run `50612384399` failed with zero jobs reported. The workflow metadata currently exposes its name as the path `.github/workflows/unity-windows.yml`, unlike the declared display name. The cause is unresolved; do not blame the Unity license or claim a player build ran.
+- Unity Windows Player workflow was invalid YAML because a `run: echo ...` plain scalar contained a colon (`SKIPPED:`), and the attempted block-scalar repair initially inserted literal `\\n` text rather than a real newline. Both defects were corrected. The workflow is now registered with its declared name and run `50613152516` has a `windows-player` job queued; no player build result is available yet.
 - ULTRON Validation run `50612385644` was still in progress at the last check. Re-check before reporting.
 - The full Unity player build, Unity runtime composition, Windows player launch and GUI acceptance remain unverified.
 
@@ -96,7 +96,8 @@ Apply these patterns to future work; they are based on changes and checks observ
 6. **Filesystem caveat:** checking reparse points and resolving a path twice reduces obvious traversal/link attacks but does not eliminate time-of-check/time-of-use races. Do not call this race-safe until the platform adapter uses handle-based, no-follow operations (or an equivalently strong OS-specific design) and adversarial tests prove it.
 7. **Agent identity caveat:** a non-empty agent ID is not proof that an agent exists. Task assignment must query a mandatory agent directory and reject unknown identities; never make this dependency optional or silently bypass it.
 8. **Failure finalization:** executor exceptions and cancellation races must leave a persisted terminal task state and matching event, using a non-cancelled token for finalization after execution has begun.
-9. **CI diagnosis:** when a workflow run has zero jobs and the registered workflow name falls back to its path, investigate workflow parsing/registration before investigating runner steps or secrets. Preserve the failure evidence; do not infer a cause from a missing job log.
+9. **CI diagnosis:** when a workflow run has zero jobs and the registered workflow name falls back to its path, investigate workflow parsing/registration before runner steps or secrets. A colon followed by a space in a plain YAML `run:` scalar can invalidate the workflow; use a block scalar or quote the entire command. When generating YAML through APIs, verify that block scalars contain actual newline characters, not literal backslash-`n` text. Preserve failure evidence.
+10. **Cross-language escaping:** when generating C# source through a JavaScript template or JSON transport, inspect the committed source line and let CI compile it. Over-escaping a JSON string literal can produce `\\` tokens in C# and fail compilation; do not count a successful file write as a code check.
 
 ## 9. Testing and reporting
 
