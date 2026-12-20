@@ -81,6 +81,30 @@ namespace Ultron.Domain.Tests
         }
 
         [Fact]
+        public async Task WorkspaceFileAccessReadsAndWritesInsideWorkspace()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
+            var access = new WorkspaceFileAccess(new WorkspaceBoundary(root));
+
+            await access.WriteTextAsync("notes/readme.txt", "workspace-only", CancellationToken.None);
+            var content = await access.ReadTextAsync("notes/readme.txt", CancellationToken.None);
+
+            Assert.Equal("workspace-only", content);
+        }
+
+        [Fact]
+        public async Task WorkspaceFileAccessRejectsOutOfBoundaryWritesAndReads()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
+            var access = new WorkspaceFileAccess(new WorkspaceBoundary(root));
+
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(
+                () => access.WriteTextAsync("../outside.txt", "blocked", CancellationToken.None));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(
+                () => access.ReadTextAsync("../outside.txt", CancellationToken.None));
+        }
+
+        [Fact]
         public async Task ExecutionGatewayNeverInvokesToolWhenCapabilityIsDenied()
         {
             var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
