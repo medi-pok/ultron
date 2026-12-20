@@ -168,6 +168,32 @@ namespace Ultron.Domain.Tests
             Assert.Contains(events.Items, item => item.EventType == "task.failed");
         }
 
+        [Fact]
+        public async Task LateCancellationDoesNotStrandCompletedExecutorInRunningState()
+        {
+            var repository = new FakeTaskRepository();
+            var events = new FakeEventJournal();
+            using (var cancellation = new CancellationTokenSource())
+            {
+                var service = new TaskOrchestrationService(
+                    repository,
+                    new CancellingSuccessfulExecutor(cancellation),
+                    events,
+                    new FakeClock());
+
+                var submitted = await service.SubmitAsync("Completed task", "Cancellation race", "operator", CancellationToken.None);
+                await service.AssignAsync(submitted.Id, "agent-a", CancellationToken.None);
+
+                var final = await service.ExecuteAsync(submitted.Id, cancellation.Token);
+
+                Assert.Equal(WorkItemStatus.Succeeded, final.Status);
+                var stored = await repository.GetAsync(submitted.Id, CancellationToken.None);
+                Assert.NotNull(stored);
+                Assert.Equal(WorkItemStatus.Succeeded, stored!.Status);
+                Assert.Contains(events.Items, item => item.EventType == "task.succeeded");
+            }
+        }
+
         private static CapabilityAuthorizationService CreateAuthorization(
             IWorkspaceBoundary boundary, string agentId, string allowedTool)
         {
@@ -204,6 +230,7 @@ namespace Ultron.Domain.Tests
             }
             public Task SaveAsync(WorkItem task, CancellationToken cancellationToken)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 _items[task.Id] = task;
                 return Task.CompletedTask;
             }
@@ -214,6 +241,7 @@ namespace Ultron.Domain.Tests
             public List<ApplicationEvent> Items { get; } = new List<ApplicationEvent>();
             public Task AppendAsync(ApplicationEvent item, CancellationToken cancellationToken)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 Items.Add(item);
                 return Task.CompletedTask;
             }
@@ -231,6 +259,22 @@ namespace Ultron.Domain.Tests
                 WasInvoked = true;
                 LastInvocation = invocation;
                 return Task.FromResult("ok");
+            }
+        }
+
+        private sealed class CancellingSuccessfulExecutor : IWorkItemExecutor
+        {
+            private readonly CancellationTokenSource _cancellation;
+
+            public CancellingSuccessfulExecutor(CancellationTokenSource cancellation)
+            {
+                _cancellation = cancellation;
+            }
+
+            public Task<WorkItemExecutionResult> ExecuteAsync(WorkItem task, CancellationToken cancellationToken)
+            {
+                _cancellation.Cancel();
+                return Task.FromResult(new WorkItemExecutionResult(true, "completed"));
             }
         }
 
