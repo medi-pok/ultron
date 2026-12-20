@@ -7,7 +7,8 @@ namespace Ultron.Application.Security
 {
     /// <summary>
     /// Resolves relative paths beneath one configured workspace. Existing reparse-point
-    /// components are rejected to prevent junction/symlink escapes.
+    /// components, including dangling links where the platform reports their attributes,
+    /// are rejected. Filesystem adapters must resolve immediately before each operation.
     /// </summary>
     public sealed class WorkspaceBoundary : IWorkspaceBoundary
     {
@@ -30,24 +31,36 @@ namespace Ultron.Application.Security
         {
             if (string.IsNullOrWhiteSpace(relativePath)) throw new ArgumentException("A relative workspace path is required.", nameof(relativePath));
             if (Path.IsPathRooted(relativePath)) throw new UnauthorizedAccessException("Absolute paths are not permitted.");
+
             var full = Path.GetFullPath(Path.Combine(_root, relativePath));
             if (!full.StartsWith(_prefix, _comparison) && !string.Equals(full, _root, _comparison))
                 throw new UnauthorizedAccessException("Path escapes the configured workspace.");
+
             RejectExistingReparseComponents(full);
             return full;
         }
 
         private void RejectExistingReparseComponents(string fullPath)
         {
-            var relative = fullPath.Length == _root.Length ? string.Empty : fullPath.Substring(_prefix.Length);
+            if (string.Equals(fullPath, _root, _comparison)) return;
+            var relative = fullPath.Substring(_prefix.Length);
             var current = _root;
-            if (string.IsNullOrEmpty(relative)) return;
             var parts = relative.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries);
             foreach (var part in parts)
             {
                 current = Path.Combine(current, part);
-                if (File.Exists(current) || Directory.Exists(current)) RejectReparsePoint(current);
+                RejectReparsePointIfPresent(current);
             }
+        }
+
+        private static void RejectReparsePointIfPresent(string path)
+        {
+            try
+            {
+                RejectReparsePoint(path);
+            }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
         }
 
         private static void RejectReparsePoint(string path)
