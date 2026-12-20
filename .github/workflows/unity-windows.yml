@@ -5,11 +5,17 @@ on:
     branches: [ rewrite/unity-6-migration ]
     paths:
       - 'Unity/ULTRON.Unity/**'
+      - 'src/Ultron.Domain/**'
+      - 'src/Ultron.Application/**'
+      - 'tests/Ultron.Domain.Tests/**'
       - '.github/workflows/unity-windows.yml'
   pull_request:
     branches: [ rewrite/unity-6-migration ]
     paths:
       - 'Unity/ULTRON.Unity/**'
+      - 'src/Ultron.Domain/**'
+      - 'src/Ultron.Application/**'
+      - 'tests/Ultron.Domain.Tests/**'
       - '.github/workflows/unity-windows.yml'
   workflow_dispatch:
 
@@ -25,9 +31,26 @@ jobs:
       UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test portable Domain and Application
+        run: dotnet test tests/Ultron.Domain.Tests/Ultron.Domain.Tests.csproj --configuration Release
+
+      - name: Build portable assemblies for Unity
+        run: |
+          dotnet build src/Ultron.Application/Ultron.Application.csproj --configuration Release
+          mkdir -p Unity/ULTRON.Unity/Assets/Plugins/ULTRON
+          cp src/Ultron.Domain/bin/Release/netstandard2.1/Ultron.Domain.dll Unity/ULTRON.Unity/Assets/Plugins/ULTRON/
+          cp src/Ultron.Application/bin/Release/netstandard2.1/Ultron.Application.dll Unity/ULTRON.Unity/Assets/Plugins/ULTRON/
+
       - name: Explain license gate
         if: ${{ env.UNITY_LICENSE == '' }}
         run: echo "SKIPPED: configure UNITY_LICENSE (and UNITY_EMAIL/UNITY_PASSWORD if required) to build the Unity player."
+
       - name: Build Unity 6.7.1f1 Windows x64 player
         if: ${{ env.UNITY_LICENSE != '' }}
         uses: game-ci/unity-builder@v4
@@ -37,6 +60,7 @@ jobs:
           targetPlatform: StandaloneWindows64
           buildMethod: Ultron.Editor.UltronWindowsBuild.Build
           customParameters: -quit
+
       - name: Upload Windows player
         if: ${{ env.UNITY_LICENSE != '' }}
         uses: actions/upload-artifact@v4
