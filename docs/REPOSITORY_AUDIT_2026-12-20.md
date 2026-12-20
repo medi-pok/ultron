@@ -278,3 +278,27 @@ Verdict key: **OK** = file does what its stated purpose requires; **Partial** = 
 ### Current validation state
 
 The symlink-test commit `4a72dd205c4017fdc44370fe30e5cadd9a396e7a` passed Core CI run [50613216368](https://github.com/medi-pok/ultron/actions/runs/50613216368): **55 Core tests and 20 portable tests**, zero failures and zero skips. Unity Portable Integration run [50613216444](https://github.com/medi-pok/ultron/actions/runs/50613216444) passed all steps. Unity Windows Player preflight run [50613216372](https://github.com/medi-pok/ultron/actions/runs/50613216372) passed the portable build/staging and license-gate steps; the actual Unity player build and upload were skipped because `UNITY_LICENSE` was not configured.
+
+
+## Follow-up audit and repair pass 2 — 2026-12-20 10:33 UTC
+
+**Latest source commit:** `945c34c9a34726605b6c3e90586c9c27931bda6e`  
+**Latest documentation updates:** contributor guidance, README, architecture, roadmap and agent-team status were reconciled after the source checks.
+
+### Additional defects repaired
+
+- Task execution now revalidates the assigned agent immediately before invoking the executor. If the agent has been removed, the task remains Assigned and no `task.started` event or executor call occurs.
+- Domain `WorkItem` construction rejects undefined lifecycle enum values.
+- A successful `WorkItemExecutionResult` requires a non-empty summary.
+- A null executor result is converted to a failure path; the task is finalized as Failed and a `task.failed` event is recorded rather than leaving the task Running.
+- Unity Windows build output paths are now anchored to the Unity project root derived from `Application.dataPath`, rather than relying on the Editor process working directory. This source change is not yet exercised by an actual Unity Editor build because the license-gated build step remains skipped.
+
+### Latest passing validation
+
+GitHub Actions Core CI run [50613637231](https://github.com/medi-pok/ultron/actions/runs/50613637231) passed **55 Core tests and 24 portable tests**, zero failures and zero skips. The 24 portable tests include the new agent-removal, symlink, invalid-status, success-summary and null-result regressions.
+
+Unity Windows Player preflight run [50613637239](https://github.com/medi-pok/ultron/actions/runs/50613637239) passed portable tests, assembly build/staging and license-gate steps. The actual Unity player build and artifact upload were skipped because `UNITY_LICENSE` was not configured. This does not compile or execute `UltronWindowsBuild.Build()`.
+
+### Audit status
+
+The targeted assignment, task-contract, static symlink and workflow-YAML defects above are repaired and covered by passing CI. The broader audit remains open. In particular, Core's duplicate compatibility `WorkItem`, task/event atomicity, handle-based filesystem no-follow protection, production tool adapter coverage, stop/pause enforcement, Unity runtime composition, actual Unity Editor/player build and Windows GUI acceptance remain unresolved gates. `main` remains untouched.
