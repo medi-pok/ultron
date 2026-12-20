@@ -208,6 +208,30 @@ namespace Ultron.Domain.Tests
         }
 
         [Fact]
+        public async Task ConcurrentAssignmentsCannotBothWinForOneTask()
+        {
+            var repository = new BarrierTaskRepository();
+            var events = new FakeEventJournal();
+            var service = new TaskOrchestrationService(
+                repository,
+                CreateAgentDirectory("agent-a"),
+                new TrackingExecutor(),
+                events,
+                new FakeClock());
+            var submitted = await service.SubmitAsync("Concurrent task", "Assignment serialization regression", "operator", CancellationToken.None);
+
+            var results = await Task.WhenAll(
+                TryAssignAsync(service, submitted.Id),
+                TryAssignAsync(service, submitted.Id));
+
+            Assert.True(results[0] ^ results[1]);
+            Assert.Equal(1, events.Items.FindAll(item => item.EventType == "task.assigned").Count);
+            var stored = await repository.GetAsync(submitted.Id, CancellationToken.None);
+            Assert.NotNull(stored);
+            Assert.Equal(WorkItemStatus.Assigned, stored!.Status);
+        }
+
+        [Fact]
         public async Task ExecuteRejectsAgentThatWasRemovedAfterAssignment()
         {
             var repository = new FakeTaskRepository();
@@ -311,6 +335,19 @@ namespace Ultron.Domain.Tests
             }
         }
 
+        private static async Task<bool> TryAssignAsync(TaskOrchestrationService service, Guid taskId)
+        {
+            try
+            {
+                await service.AssignAsync(taskId, "agent-a", CancellationToken.None);
+                return true;
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+        }
+
         private static IAgentCapabilityDirectory CreateAgentDirectory(string agentId)
         {
             return new FakeAgentDirectory(new AgentDescriptor(
@@ -343,6 +380,36 @@ namespace Ultron.Domain.Tests
         {
             public Task<bool> IsApprovedAsync(ToolAuthorizationRequest request, CancellationToken cancellationToken)
                 => Task.FromResult(false);
+        }
+
+        private sealed class BarrierTaskRepository : ITaskRepository
+        {
+            private readonly Dictionary<Guid, WorkItem> _items = new Dictionary<Guid, WorkItem>();
+            private readonly object _sync = new object();
+            private readonly TaskCompletionSource<bool> _initialReads = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            private int _readCount;
+
+            public async Task<WorkItem?> GetAsync(Guid taskId, CancellationToken cancellationToken)
+            {
+                var read = Interlocked.Increment(ref _readCount);
+                if (read <= 2)
+                {
+                    if (read == 2) _initialReads.TrySetResult(true);
+                    await _initialReads.Task.ConfigureAwait(false);
+                }
+                lock (_sync)
+                {
+                    _items.TryGetValue(taskId, out var item);
+                    return item;
+                }
+            }
+
+            public Task SaveAsync(WorkItem task, CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                lock (_sync) _items[task.Id] = task;
+                return Task.CompletedTask;
+            }
         }
 
         private sealed class FakeTaskRepository : ITaskRepository
