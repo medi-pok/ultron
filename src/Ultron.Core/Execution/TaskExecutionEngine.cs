@@ -136,7 +136,7 @@ public sealed class TaskExecutionEngine
             {
                 return _orchestrator.Transition(taskId, WorkItemStatus.Cancelled);
             }
-            catch (Exception exception)
+            catch (Exception)
             {
                 return _orchestrator.Transition(
                     taskId, WorkItemStatus.Failed,
