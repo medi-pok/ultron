@@ -29,11 +29,10 @@ Prefer small, complete changes. Preserve validation, safety boundaries, accessib
 Last verified 2026-12-20:
 
 - Active task branch: `rewrite/unity-6-migration`.
-- Latest code/test commit: `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79`.
-- README refresh was committed separately after that head; check the live branch before making further edits.
+- Latest code/test baseline before the current source/config audit fixes: `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79`. The live branch contains later source/config/documentation changes; inspect its current head and CI.
 - Existing source remains a Godot 4.8 .NET application with .NET 10 Core and llama.cpp adapter.
 - Unity migration is still planning and compatibility-audit work. No Unity project, Unity compilation, player build or runtime is verified.
-- The Core CI run on commit `53bd595217dbae1eecb8bbb9c994050a71dceb5c` passed 52 tests. This validates the .NET 10 Core/test suite only.
+- GitHub Actions Core CI run `50570972051` passed 54 tests on code/test commit `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79`. This validates the .NET 10 Core/test suite only; later source changes require a fresh run.
 - The second-pass compatibility audit found C# 11/12 syntax and API dependencies that must be ported before Unity Mono can consume the Core.
 - No claim is made here about current PR status or the result of later CI runs; re-check GitHub.
 
