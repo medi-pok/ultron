@@ -98,11 +98,20 @@ public sealed class AgentDelegationCoordinator
                 CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             completed = await Task.WhenAll(childTasks.Select(async task =>
             {
-                var result = await _engine.ExecuteAsync(
-                    task.Id, specialistCancellation.Token).ConfigureAwait(false);
-                if (result.Status != WorkItemStatus.Succeeded)
+                try
+                {
+                    var result = await _engine.ExecuteAsync(
+                        task.Id, specialistCancellation.Token).ConfigureAwait(false);
+                    if (result.Status != WorkItemStatus.Succeeded)
+                        specialistCancellation.Cancel();
+                    return result;
+                }
+                catch
+                {
+                    // An unexpected executor exception must stop sibling work immediately.
                     specialistCancellation.Cancel();
-                return result;
+                    throw;
+                }
             })).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
