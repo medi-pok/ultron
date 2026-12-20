@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Ultron.Application.Ports;
+using Ultron.Domain.Agents;
 using Ultron.Domain.Tasks;
 
 namespace Ultron.Application.Orchestration
