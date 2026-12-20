@@ -1,3 +1,5 @@
+> **Migration note (2026-12-20):** This art plan was originally written for the existing Godot 4.8 prototype. Its office layout, materials, accessibility and truthful-animation requirements remain product guidance, but the active `rewrite/unity-6-migration` branch targets Unity 6.7. The [Unity migration plan](UNITY_MIGRATION_PLAN.md) governs engine and implementation decisions. Do not interpret this document's Godot-specific references as evidence that the Unity migration is complete.
+
 # ULTRON Isometric World — Art and Implementation Plan
 
 ## Updated visual direction (current authority)
