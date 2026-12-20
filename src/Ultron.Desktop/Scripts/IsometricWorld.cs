@@ -97,7 +97,7 @@ public partial class IsometricWorld : Node3D
         AddPartition(new Vector3(6.2f, 1.15f, 0.05f), new Vector3(5.1f, 2.25f, 0.10f));
         AddChild(Box("ReceptionFeatureWall", new Vector3(4.0f, 2.0f, 0.12f),
             new Vector3(-5.9f, 1.08f, -5.65f), Material(new Color("#d7ddd7"), 0.9f)));
-        AddLabel("ULTRON  /  OFFICE", new Vector3(-5.9f, 2.1f, -5.48f), new Color("#547984"));
+        AddLabel("ULTRON  /  OFFICE", new Vector3(-5.9f, 2.1f, -5.48f), AccentColor);
     }
 
     private void BuildReception()
