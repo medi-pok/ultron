@@ -13,7 +13,7 @@ The active development branch is `rewrite/unity-6-migration`. It is an architect
 - Existing Core and llama.cpp adapter still target **.NET 10**.
 - The proposed Unity target is **Unity 6.7 LTS, Editor 6000.7.x**, using the stable Mono backend.
 - The Unity project has not yet been generated. No Unity compilation, player build or runtime has been verified.
-- GitHub Actions Core CI passed **53 tests** on commit `6a1644e3a5944b9de95f354898225cb4735b3d2b` (run [50570822728](https://github.com/medi-pok/ultron/actions/runs/50570822728)). This verifies the .NET 10 Core/test suite only; it does not prove Unity compatibility, Windows packaging, GUI behavior or real model inference.
+- GitHub Actions Core CI passed **54 tests** on commit `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79` (run [50570972051](https://github.com/medi-pok/ultron/actions/runs/50570972051)). This verifies the .NET 10 Core/test suite only; it does not prove Unity compatibility, Windows packaging, GUI behavior or real model inference.
 
 See [the Unity migration plan](docs/UNITY_MIGRATION_PLAN.md) and [the compatibility audit](docs/UNITY_COMPATIBILITY_AUDIT.md) for the current blockers and acceptance gates.
 
