@@ -140,7 +140,7 @@ public sealed class TaskExecutionEngine
             {
                 return _orchestrator.Transition(
                     taskId, WorkItemStatus.Failed,
-                    "Execution failed due to an internal error. See restricted diagnostic logs.");
+                    "Execution failed due to an internal error.");
             }
         }
         catch (OperationCanceledException) when (executionToken.IsCancellationRequested)
