@@ -90,7 +90,7 @@ It should be evaluated through task completion, provenance/groundedness, tool-po
 - Version-1 process-local event publisher.
 - Godot command-center UI and procedural isometric office prototype.
 
-**Test evidence:** GitHub Actions Core CI run [50613216368](https://github.com/medi-pok/ultron/actions/runs/50613216368) passed 55 Core tests and 20 portable Domain/Application/Infrastructure tests, with zero failures or skips. Unity Portable Integration run [50613216444](https://github.com/medi-pok/ultron/actions/runs/50613216444) passed assembly build/staging and bootstrap-reference checks. Unity Windows Player preflight [50613216372](https://github.com/medi-pok/ultron/actions/runs/50613216372) passed, but the license-gated player build and upload were skipped because `UNITY_LICENSE` was not configured.
+**Test evidence:** GitHub Actions Core CI run [50613637231](https://github.com/medi-pok/ultron/actions/runs/50613637231) passed 55 Core tests and 24 portable Domain/Application/Infrastructure tests, with zero failures or skips. Unity Portable Integration run [50613570194](https://github.com/medi-pok/ultron/actions/runs/50613570194) passed assembly build/staging and bootstrap-reference checks. Unity Windows Player preflight [50613637239](https://github.com/medi-pok/ultron/actions/runs/50613637239) passed, but the license-gated player build and upload were skipped because `UNITY_LICENSE` was not configured.
 
 **Not implemented or not verified:** Unity project/compile/player, SQLite, durable memory, tool execution, independent workers, cross-process events, task-driven persona navigation, real GGUF inference on Windows, Windows GUI acceptance, installer/uninstaller.
 
@@ -120,4 +120,4 @@ dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
 - Task assignment now requires a mandatory agent-directory lookup and rejects unknown IDs. The regression test is included in the 20-test portable suite.
 - Typed workspace file arguments and a central authorization gateway are present. Static symlink/reparse-point rejection has regression coverage. Handle-based no-follow file operations are not implemented, so TOCTOU resistance is not claimed.
 - Unity bootstrap loads/references portable types but explicitly reports runtime composition as not wired.
-- The Unity Windows workflow now parses and runs its portable preflight. The actual player build is skipped until the repository has a valid `UNITY_LICENSE` secret.
+- The Unity Windows workflow now parses and runs its portable preflight. The actual player build is skipped until the repository has a valid `UNITY_LICENSE` secret. Agent identity is checked at assignment and again before execution; successful results require a non-empty summary, and null executor results fail safely.
