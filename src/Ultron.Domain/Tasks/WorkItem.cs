@@ -48,6 +48,7 @@ namespace Ultron.Domain.Tasks
             int delegationDepth = 0)
         {
             if (id == Guid.Empty) throw new ArgumentException("A task ID is required.", nameof(id));
+            if (!Enum.IsDefined(typeof(WorkItemStatus), status)) throw new ArgumentOutOfRangeException(nameof(status));
             if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException("A task title is required.", nameof(title));
             if (string.IsNullOrWhiteSpace(description)) throw new ArgumentException("A task description is required.", nameof(description));
             if (string.IsNullOrWhiteSpace(createdBy)) throw new ArgumentException("A creator ID is required.", nameof(createdBy));
