@@ -123,6 +123,93 @@ public sealed class TaskOrchestrator
         }
     }
 
+    /// <summary>
+    /// Atomically transitions a Director task to Running and creates every assigned child.
+    /// Validation and object construction complete before any in-memory state is committed.
+    /// </summary>
+    public IReadOnlyList<WorkItem> CreateAssignedChildTasks(
+        Guid parentTaskId,
+        IReadOnlyList<(string AgentId, string Title, string Description)> assignments)
+    {
+        ArgumentNullException.ThrowIfNull(assignments);
+        if (assignments.Count == 0)
+            throw new ArgumentException("At least one child assignment is required.", nameof(assignments));
+
+        lock (_mutationSync)
+        {
+            WorkItem parent;
+            WorkItem updatedParent;
+            WorkItem[] children;
+            lock (_sync)
+            {
+                if (!_tasks.TryGetValue(parentTaskId, out parent!))
+                    throw new KeyNotFoundException($"Parent task '{parentTaskId}' was not found.");
+                if (parent.Status is not (WorkItemStatus.Assigned or WorkItemStatus.Running))
+                    throw new InvalidOperationException("The parent task must be assigned or running.");
+                if (string.IsNullOrWhiteSpace(parent.AssignedAgentId) ||
+                    !_agents.TryGetValue(parent.AssignedAgentId, out var director) ||
+                    director.Role != AgentRole.Director)
+                    throw new InvalidOperationException("Only a Director-assigned task can create delegated work.");
+
+                updatedParent = parent.Status == WorkItemStatus.Running
+                    ? parent
+                    : TaskStateMachine.Transition(parent, WorkItemStatus.Running);
+
+                children = new WorkItem[assignments.Count];
+                for (var index = 0; index < assignments.Count; index++)
+                {
+                    var assignment = assignments[index];
+                    if (string.IsNullOrWhiteSpace(assignment.AgentId) ||
+                        !_agents.TryGetValue(assignment.AgentId, out var agent))
+                        throw new KeyNotFoundException($"Agent '{assignment.AgentId}' is not registered.");
+                    if (string.IsNullOrWhiteSpace(assignment.Title) ||
+                        string.IsNullOrWhiteSpace(assignment.Description))
+                        throw new ArgumentException("Every child task requires a title and description.", nameof(assignments));
+                    if (agent.Role is AgentRole.Director or AgentRole.Inspector &&
+                        !string.Equals(agent.Id, "inspector", StringComparison.Ordinal))
+                        throw new InvalidOperationException("Director and Inspector roles are reserved for coordination and review.");
+
+                    var child = WorkItem.Create(
+                        assignment.Title, assignment.Description, parent.AssignedAgentId!) with
+                    {
+                        ParentTaskId = parent.Id,
+                        DelegationDepth = parent.DelegationDepth + 1,
+                        AssignedAgentId = agent.Id,
+                        Status = WorkItemStatus.Assigned
+                    };
+                    children[index] = child;
+                }
+
+                // No state changes occur until all parent/agent/child validation succeeds.
+                _tasks[parentTaskId] = updatedParent;
+                foreach (var child in children)
+                    _tasks.Add(child.Id, child);
+            }
+
+            if (updatedParent != parent)
+            {
+                PublishSafely(UltronEvent.Create(UltronEventType.TaskStatusChanged,
+                    $"Task '{updatedParent.Title}' changed from {parent.Status} to {updatedParent.Status}.",
+                    agentId: updatedParent.AssignedAgentId, taskId: updatedParent.Id,
+                    status: updatedParent.Status, previousStatus: parent.Status));
+                NotifyTaskChanged(updatedParent);
+            }
+
+            foreach (var child in children)
+            {
+                PublishSafely(UltronEvent.Create(UltronEventType.TaskSubmitted,
+                    $"Task '{child.Title}' submitted.", taskId: child.Id, status: child.Status));
+                PublishSafely(UltronEvent.Create(UltronEventType.TaskAssigned,
+                    $"Task '{child.Title}' assigned to '{child.AssignedAgentId}'.",
+                    agentId: child.AssignedAgentId, taskId: child.Id, status: child.Status,
+                    previousStatus: WorkItemStatus.Queued));
+                NotifyTaskChanged(child);
+            }
+
+            return children;
+        }
+    }
+
     public WorkItem Assign(Guid taskId, string agentId)
     {
         lock (_mutationSync)
