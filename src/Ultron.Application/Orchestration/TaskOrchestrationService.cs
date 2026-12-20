@@ -67,6 +67,8 @@ namespace Ultron.Application.Orchestration
             try
             {
                 result = await _executor.ExecuteAsync(running, cancellationToken).ConfigureAwait(false);
+                if (result == null)
+                    throw new InvalidOperationException("Executor returned no result.");
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
