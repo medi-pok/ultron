@@ -35,7 +35,7 @@ Last verified 2026-12-20, approximately 10:32 UTC:
 - GitHub Actions Core CI run `50613637231` passed **55 Core tests and 24 portable Domain/Application/Infrastructure tests**, zero failures and zero skips. The new unknown-agent, removed-agent, symbolic-link, invalid-status, successful-summary and null-executor regression tests are included.
 - Unity Portable Integration run `50613570194` passed all seven job steps: 24 portable tests, Application build, assembly staging and bootstrap reference checks.
 - Unity Windows Player workflow YAML defects were corrected. Run `50613637239` passed the portable preflight, assembly build/staging and license-gate steps. The actual Unity player build and upload steps were skipped because `UNITY_LICENSE` was not configured. The latest editor build-path hardening is therefore source-reviewed but not executed in Unity.
-- ULTRON Validation run `50612385644` was still in progress at the last check. Re-check before reporting.
+- The separate ULTRON/Godot validation workflow is not used as Unity evidence. Its latest run must be checked independently before making any Godot export/runtime claim.
 - The full Unity player build, Unity runtime composition, Windows player launch and GUI acceptance remain unverified. The build-method path change has not been exercised by a Unity Editor build.
 
 ## 4. Architecture and product rules
