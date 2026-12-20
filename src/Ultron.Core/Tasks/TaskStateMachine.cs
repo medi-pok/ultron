@@ -1,35 +1,36 @@
+using Ultron.Domain.Tasks;
+
 namespace Ultron.Core.Tasks;
 
+/// <summary>
+/// Compatibility facade for the legacy Godot/Core API. All transition policy is delegated
+/// to the portable Domain state machine so the two runtimes cannot maintain separate rules.
+/// </summary>
 public static class TaskStateMachine
 {
-    private static readonly IReadOnlyDictionary<WorkItemStatus, WorkItemStatus[]> Allowed =
-        new Dictionary<WorkItemStatus, WorkItemStatus[]>
-        {
-            [WorkItemStatus.Queued] = [WorkItemStatus.Planned, WorkItemStatus.Assigned, WorkItemStatus.Cancelled],
-            [WorkItemStatus.Planned] = [WorkItemStatus.Assigned, WorkItemStatus.Cancelled],
-            [WorkItemStatus.Assigned] = [WorkItemStatus.Running, WorkItemStatus.Waiting, WorkItemStatus.NeedsApproval, WorkItemStatus.Cancelled],
-            [WorkItemStatus.Running] = [WorkItemStatus.Waiting, WorkItemStatus.NeedsApproval, WorkItemStatus.Succeeded, WorkItemStatus.Failed, WorkItemStatus.Cancelled],
-            [WorkItemStatus.Waiting] = [WorkItemStatus.Assigned, WorkItemStatus.Running, WorkItemStatus.NeedsApproval, WorkItemStatus.Failed, WorkItemStatus.Cancelled],
-            [WorkItemStatus.NeedsApproval] = [WorkItemStatus.Assigned, WorkItemStatus.Cancelled],
-            [WorkItemStatus.Failed] = [WorkItemStatus.Queued, WorkItemStatus.Cancelled],
-            [WorkItemStatus.Succeeded] = [],
-            [WorkItemStatus.Cancelled] = []
-        };
-
     public static bool CanTransition(WorkItemStatus current, WorkItemStatus next) =>
-        Allowed.TryGetValue(current, out var permitted) && permitted.Contains(next);
+        Ultron.Domain.Tasks.TaskStateMachine.CanTransition(
+            (Ultron.Domain.Tasks.WorkItemStatus)(int)current,
+            (Ultron.Domain.Tasks.WorkItemStatus)(int)next);
 
     public static WorkItem Transition(WorkItem item, WorkItemStatus next)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (!CanTransition(item.Status, next))
-            throw new InvalidOperationException($"Task cannot transition from {item.Status} to {next}.");
+        var domainItem = new Ultron.Domain.Tasks.WorkItem(
+            item.Id, item.Title, item.Description, item.CreatedBy, item.CreatedAt,
+            item.AssignedAgentId,
+            (Ultron.Domain.Tasks.WorkItemStatus)(int)item.Status,
+            item.Attempt, item.ResultSummary, item.BlockReason,
+            item.ParentTaskId, item.DelegationDepth);
+
+        var transitioned = Ultron.Domain.Tasks.TaskStateMachine.Transition(
+            domainItem, (Ultron.Domain.Tasks.WorkItemStatus)(int)next);
 
         return item with
         {
-            Status = next,
-            Attempt = next == WorkItemStatus.Running ? item.Attempt + 1 : item.Attempt,
-            BlockReason = next == WorkItemStatus.Waiting ? item.BlockReason : null
+            Status = (WorkItemStatus)(int)transitioned.Status,
+            Attempt = transitioned.Attempt,
+            BlockReason = transitioned.BlockReason
         };
     }
 }
