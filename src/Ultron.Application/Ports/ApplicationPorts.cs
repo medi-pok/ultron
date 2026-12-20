@@ -31,6 +31,12 @@ namespace Ultron.Application.Ports
         Task<ToolAuthorizationDecision> AuthorizeAsync(ToolAuthorizationRequest request, CancellationToken cancellationToken);
     }
 
+    /// <summary>Only the authorized execution gateway should call a concrete tool adapter.</summary>
+    public interface IToolInvoker
+    {
+        Task<string> InvokeAsync(AuthorizedToolInvocation invocation, CancellationToken cancellationToken);
+    }
+
     public interface IAgentCapabilityDirectory
     {
         Task<AgentDescriptor?> FindAsync(string agentId, CancellationToken cancellationToken);
