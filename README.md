@@ -6,11 +6,11 @@
 
 ## Current development status
 
-The active development branch is `rewrite/unity-6-migration`. It is an architecture and compatibility-audit branch, **not a Unity implementation or release candidate**.
+The active development branch is `rewrite/unity-6-migration`. It is an architecture and compatibility-audit branch with a Unity project shell, **not yet a completed Unity runtime or release candidate**.
 
 - Existing desktop application in this repository is still **Godot 4.8 .NET (Mono)**.
 - Existing Core and llama.cpp adapter still target **.NET 10**.
-- The proposed Unity target is **Unity 6.7 LTS, Editor 6000.7.x**, using the stable Mono backend.
+- The migration target is **Unity 6.7 LTS, Editor 6000.7.x**, using the stable Mono backend.
 - A Unity 6.7 project shell exists at `Unity/ULTRON.Unity`, pinned to Editor `6000.7.1f1`. Portable Domain/Application assemblies target `netstandard2.1` / C# 9 and are staged by CI; this is not yet an Editor compile or player build.
 - Core CI run [50613637231](https://github.com/medi-pok/ultron/actions/runs/50613637231) passed **55 Core tests and 24 portable tests**, with zero failures or skips.
 - Unity Portable Integration run [50613570194](https://github.com/medi-pok/ultron/actions/runs/50613570194) passed assembly build/staging and bootstrap-reference checks.
