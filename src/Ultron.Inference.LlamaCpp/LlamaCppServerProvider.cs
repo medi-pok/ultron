@@ -1,6 +1,9 @@
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Ultron.Core.AI;
+
+[assembly: InternalsVisibleTo("Ultron.Core.Tests")]
 
 namespace Ultron.Inference.LlamaCpp;
 
@@ -18,8 +21,26 @@ public sealed class LlamaCppServerProvider : IInferenceProvider, IDisposable
 
     public LlamaCppServerProvider(
         Uri serverBaseUri,
-        string modelId = "local-model",
-        HttpClient? httpClient = null)
+        string modelId = "local-model")
+        : this(serverBaseUri, modelId, CreateSafeHttpClient(), ownsHttpClient: true)
+    {
+    }
+
+    // Test-only injection. Production callers cannot supply a handler/client that
+    // changes redirect, proxy, cookie, or endpoint-boundary behavior.
+    internal LlamaCppServerProvider(
+        Uri serverBaseUri,
+        string modelId,
+        HttpClient httpClient)
+        : this(serverBaseUri, modelId, httpClient, ownsHttpClient: false)
+    {
+    }
+
+    private LlamaCppServerProvider(
+        Uri serverBaseUri,
+        string modelId,
+        HttpClient httpClient,
+        bool ownsHttpClient)
     {
         ArgumentNullException.ThrowIfNull(serverBaseUri);
         if (!serverBaseUri.IsAbsoluteUri
@@ -39,13 +60,19 @@ public sealed class LlamaCppServerProvider : IInferenceProvider, IDisposable
 
         _completionUri = new Uri(serverBaseUri, "/v1/chat/completions");
         _modelId = modelId.Trim();
-        _ownsHttpClient = httpClient is null;
-        _httpClient = httpClient ?? new HttpClient(
-            new SocketsHttpHandler
-            {
-                AllowAutoRedirect = false,
-                UseCookies = false
-            })
+        _ownsHttpClient = ownsHttpClient;
+        _httpClient = httpClient;
+    }
+
+    internal static SocketsHttpHandler CreateSafeHandler() => new()
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        UseProxy = false
+    };
+
+    private static HttpClient CreateSafeHttpClient() =>
+        new(CreateSafeHandler())
         {
             Timeout = TimeSpan.FromMinutes(5)
         };
