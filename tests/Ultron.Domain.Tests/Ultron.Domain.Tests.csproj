@@ -15,5 +15,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Ultron.Domain/Ultron.Domain.csproj" />
     <ProjectReference Include="../../src/Ultron.Application/Ultron.Application.csproj" />
+    <ProjectReference Include="../../src/Ultron.Infrastructure/Ultron.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
