@@ -260,6 +260,31 @@ namespace Ultron.Domain.Tests
         }
 
         [Fact]
+        public async Task NullExecutorResultPersistsFailedStateAndEvent()
+        {
+            var repository = new FakeTaskRepository();
+            var events = new FakeEventJournal();
+            var service = new TaskOrchestrationService(
+                repository,
+                CreateAgentDirectory("agent-a"),
+                new NullResultExecutor(),
+                events,
+                new FakeClock());
+
+            var submitted = await service.SubmitAsync("Null result task", "Executor contract regression", "operator", CancellationToken.None);
+            await service.AssignAsync(submitted.Id, "agent-a", CancellationToken.None);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.ExecuteAsync(submitted.Id, CancellationToken.None));
+
+            var stored = await repository.GetAsync(submitted.Id, CancellationToken.None);
+            Assert.NotNull(stored);
+            Assert.Equal(WorkItemStatus.Failed, stored!.Status);
+            Assert.Equal("Executor threw InvalidOperationException.", stored.BlockReason);
+            Assert.Contains(events.Items, item => item.EventType == "task.failed");
+        }
+
+        [Fact]
         public async Task LateCancellationDoesNotStrandCompletedExecutorInRunningState()
         {
             var repository = new FakeTaskRepository();
@@ -386,6 +411,12 @@ namespace Ultron.Domain.Tests
                 WasInvoked = true;
                 return Task.FromResult(new WorkItemExecutionResult(true, "completed"));
             }
+        }
+
+        private sealed class NullResultExecutor : IWorkItemExecutor
+        {
+            public Task<WorkItemExecutionResult> ExecuteAsync(WorkItem task, CancellationToken cancellationToken)
+                => Task.FromResult<WorkItemExecutionResult>(null!);
         }
 
         private sealed class ThrowingExecutor : IWorkItemExecutor
