@@ -70,3 +70,37 @@ A second source review corrected two overstatements from the initial conversatio
 - **Tool allowlists:** AgentProfile.AllowedToolIds is currently metadata. There is no production tool-execution adapter in this branch, so enforcement is a required design gate for any future tool adapter, not a claim that an existing tool runner currently bypasses the allowlist.
 
 The delegation sibling-cancellation and inference-role guard regression tests were executed by GitHub Actions Core CI on commit `d11e4bbad54b636c0298ddc5efef08e243298b9e`: **52 passed, 0 failed, 0 skipped**. The workflow completed successfully. This validates the .NET 10 Core/test build only; it does not validate Unity compilation, Windows packaging, or runtime behavior.
+
+## Second-pass compatibility audit — 2026-12-20
+
+The second pass inspected every tracked C# file under `src/Ultron.Core` and `src/Ultron.Inference.LlamaCpp`, both runtime project files, shared build properties, and the Core test project. It found additional blockers omitted from the first compatibility table. The earlier table was therefore incomplete and must not be treated as a complete C# 9 compatibility inventory.
+
+### Additional language-version blockers
+
+| Construct | Observed in | Required action for Unity C# 9 |
+|---|---|---|
+| C# 11 `required` members | `UltronEvent`, delegation assignments/results, task orchestration models, llama.cpp request DTOs | Replace with constructor validation or a C# 9-compatible initialization contract; do not simply remove validation. |
+| C# 12 primary constructors | `InferenceTaskHandler`, `TaskExecutionEngine`, `TaskOrchestrator`, `LlamaCppServerProvider` (recheck exact declarations before port) | Rewrite as conventional constructors and explicit fields/properties. |
+| C# 12 collection expressions | `InMemoryUltronEventPublisher`, `AgentDelegationCoordinator`, `InferenceDirectorTaskPlanner`, `TaskOrchestrator`, `TaskStateMachine`, llama.cpp adapter | Replace with explicit array/list/dictionary initializers. |
+| Record `with` updates and init-only properties | Domain contracts, `WorkItem`, events, orchestration | Decide whether to retain records with a verified compatibility shim or convert to immutable C# 9 classes; add equality/copy-semantics parity tests. |
+
+### Additional API compatibility blockers
+
+| API / dependency | Observed in | Required action |
+|---|---|---|
+| Generic `Enum.IsDefined<TEnum>` | `UltronEvent` | Use the non-generic overload after checking the enum type, or a C# 9-compatible explicit validation. |
+| `ArgumentNullException.ThrowIfNull`, `ArgumentException.ThrowIfNullOrWhiteSpace` | Multiple Core and adapter files | Replace with explicit checks preserving parameter names and exception behavior. |
+| `ObjectDisposedException.ThrowIf` | Execution control and adapter | Replace with explicit disposed checks. |
+| Non-generic `TaskCompletionSource` | `ExecutionControl` | Use `TaskCompletionSource<bool>`; preserve asynchronous continuations and waiter release semantics. |
+| `Task.WaitAsync` | `ExecutionControl`, `TaskExecutionEngine` | Implement/test a cancellation-safe .NET Standard 2.1-compatible wait helper; preserve cancellation and disposal races. |
+| Cancellation-token overloads on `HttpContent.ReadAsStringAsync` / `ReadAsStreamAsync` | llama.cpp adapter | Verify against the exact Unity Mono profile/package set; use compatible overloads plus explicit cancellation if unavailable. |
+| `System.Net.Http.Json`, `SocketsHttpHandler`, `System.Text.Json` | llama.cpp adapter | Verify exact assemblies/package versions under the pinned Unity Mono editor; do not assume .NET 10 runtime availability. |
+| `net10.0` targets | Core and llama.cpp projects | Keep current .NET 10 test host separate; create and compile a Unity-consumable portable target before importing assemblies. |
+
+### Audit corrections and remaining unknowns
+
+- The migration plan's editor pin was inconsistent: it said Unity 6.7 LTS but gave `6000.6.x`. It is corrected to `6000.7.x`; an exact installed patch must still be selected and pinned in `ProjectVersion.txt` once the Unity project is created.
+- The source inventory confirms the C# 12 primary-constructor/collection-expression and C# 11 `required` blockers are present. The first audit table did not list all of them.
+- The Core and llama.cpp projects both still target `net10.0`; no portable retarget or Unity compile has been performed.
+- The Unity compatibility matrix remains provisional until a minimal compile test is run inside the exact Unity 6.7 Mono editor. In particular, API availability for `SocketsHttpHandler`, JSON libraries, generic enum validation and cancellation overloads must be proven, not inferred from the .NET 10 build.
+- No code was changed in this second pass. The only implementation-independent correction is documentation accuracy; the compatibility blockers above remain open work items. The previous 52-test CI result is still evidence for the .NET 10 Core only, not Unity compatibility.
