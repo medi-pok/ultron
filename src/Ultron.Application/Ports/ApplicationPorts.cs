@@ -37,6 +37,53 @@ namespace Ultron.Application.Ports
         Task<string> InvokeAsync(AuthorizedToolInvocation invocation, CancellationToken cancellationToken);
     }
 
+    public sealed class ToolInvocationRequest
+    {
+        public ToolAuthorizationRequest Authorization { get; }
+        public string Input { get; }
+
+        public ToolInvocationRequest(ToolAuthorizationRequest authorization, string input)
+        {
+            Authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
+            Input = input ?? string.Empty;
+        }
+    }
+
+    /// <summary>Adapter-facing request; filesystem adapters must use ResolvedTargetPath.</summary>
+    public sealed class AuthorizedToolInvocation
+    {
+        public string AgentId { get; }
+        public string ToolId { get; }
+        public ToolRiskLevel RiskLevel { get; }
+        public string? ResolvedTargetPath { get; }
+        public string Input { get; }
+
+        public AuthorizedToolInvocation(string agentId, string toolId, ToolRiskLevel riskLevel, string? resolvedTargetPath, string input)
+        {
+            AgentId = agentId;
+            ToolId = toolId;
+            RiskLevel = riskLevel;
+            ResolvedTargetPath = resolvedTargetPath;
+            Input = input;
+        }
+    }
+
+    public sealed class ToolExecutionResult
+    {
+        public bool Executed { get; }
+        public bool RequiresHumanApproval { get; }
+        public string? Output { get; }
+        public string Reason { get; }
+
+        public ToolExecutionResult(bool executed, bool requiresHumanApproval, string? output, string reason)
+        {
+            Executed = executed;
+            RequiresHumanApproval = requiresHumanApproval;
+            Output = output;
+            Reason = reason ?? string.Empty;
+        }
+    }
+
     public interface IAgentCapabilityDirectory
     {
         Task<AgentDescriptor?> FindAsync(string agentId, CancellationToken cancellationToken);
