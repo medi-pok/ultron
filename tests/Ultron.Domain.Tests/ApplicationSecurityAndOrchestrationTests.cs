@@ -44,6 +44,29 @@ namespace Ultron.Domain.Tests
         }
 
         [Fact]
+        public async Task FileReadWithoutTargetPathIsDenied()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
+            var authorization = CreateAuthorization(new WorkspaceBoundary(root), "agent-a", "file.read");
+
+            var decision = await authorization.AuthorizeAsync(
+                new ToolAuthorizationRequest("agent-a", "file.read", ToolRiskLevel.ReadOnly, null),
+                CancellationToken.None);
+
+            Assert.False(decision.IsAllowed);
+        }
+
+        [Fact]
+        public void FileToolsRejectFreeFormInput()
+        {
+            var authorization = new ToolAuthorizationRequest(
+                "agent-a", "file.read", ToolRiskLevel.ReadOnly, "notes/readme.txt");
+
+            Assert.Throws<ArgumentException>(() =>
+                new ToolInvocationRequest(authorization, "path=../../outside.txt"));
+        }
+
+        [Fact]
         public async Task ToolNotInAgentAllowListIsDenied()
         {
             var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
