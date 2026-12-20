@@ -3,7 +3,7 @@
 Status key: **Implemented** means source exists; **Tested** means a named check actually passed; **Planned** means not implemented; **Blocked** means a specific dependency or gate remains.
 
 **Current branch:** `rewrite/unity-6-migration`  
-**Latest code/test commit:** `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79`  
+**Latest verified source/test commit:** `4a72dd205c4017fdc44370fe30e5cadd9a396e7a`  
 **Main:** preserved; do not modify without explicit approval.
 
 ## Current baseline
@@ -19,25 +19,33 @@ Status key: **Implemented** means source exists; **Tested** means a named check 
 - [x] Process-local event envelope/publisher, lifecycle publication and bounded failure diagnostics.
 - [x] Godot command-center pages and procedural office blockout.
 - [x] Task/agent status cards and office indicators reflect the current in-memory orchestrator snapshot.
-- [x] Core regression suite: 54 tests passed in GitHub Actions on code/test commit `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79` (run [50570972051](https://github.com/medi-pok/ultron/actions/runs/50570972051)).
+- [x] Core regression suite: 55 Core tests and 20 portable Domain/Application/Infrastructure tests passed with zero failures/skips on commit `4a72dd205c4017fdc44370fe30e5cadd9a396e7a` (run [50613216368](https://github.com/medi-pok/ultron/actions/runs/50613216368)).
 
-The 54-test result covers the .NET 10 Core/test project only. It does not prove Godot GUI behavior, Windows export, real GGUF inference or Unity compatibility.
+These tests do not prove Godot GUI behavior, Windows export, real GGUF inference, Unity Editor compilation or a Unity player runtime.
 
 ## Current migration: Godot foundation → Unity 6.7
 
 - [x] Dedicated migration branch created from preserved baseline.
 - [x] Repository/source inventory for Core, inference adapter, tests and desktop entry points.
 - [x] Unity 6.7 LTS profile and language constraints researched.
-- [x] First and second-pass source compatibility audit recorded.
-- [ ] Choose and pin an exact installed Unity 6.7 patch.
-- [ ] Create a minimal Unity project and prove a Windows Mono player can launch.
-- [ ] Port portable Domain/Application code to a verified Unity-compatible target (likely .NET Standard 2.1 / C# 9).
-- [ ] Replace unsupported C# 11/12 syntax and newer .NET APIs without weakening validation.
-- [ ] Add parity tests for task lifecycle, cancellation, concurrency, delegation, events and safety.
-- [ ] Compile the portable assemblies inside the exact Unity editor.
-- [ ] Only then build the Unity UI, office scene and persona interactions.
+- [x] Unity project shell created and exact editor version pinned to `6000.7.1f1`.
+- [x] Portable Domain and Application projects target `netstandard2.1` / C# 9.
+- [x] SQLite dependencies isolated in Infrastructure, outside Domain/Application.
+- [x] Solution graph registers Domain, Application, Infrastructure, Core, Desktop, inference adapter and test projects.
+- [x] Core compatibility state-machine/factory delegates task policy to Domain.
+- [x] Dedicated Unity portable-integration workflow builds/stages Domain and Application DLLs and verifies bootstrap references.
+- [x] Unity Windows workflow YAML repaired; portable preflight passed in run [50613216372](https://github.com/medi-pok/ultron/actions/runs/50613216372).
+- [ ] Compile the assemblies inside the exact pinned Unity Editor/Mono environment.
+- [ ] Run Unity EditMode/PlayMode tests and build/launch a Windows x64 player. The current workflow's license-gated build was skipped because `UNITY_LICENSE` was not configured.
+- [ ] Wire actual Application runtime composition into Unity; bootstrap currently reports `Runtime composition: NOT YET WIRED`.
+- [ ] Eliminate the duplicate Core `WorkItem` representation after migrating all legacy callers and compatibility contracts.
+- [ ] Add atomic task/event persistence and verify recovery semantics.
+- [ ] Replace path-check-plus-file-API access with OS-level handle-based no-follow operations and adversarial TOCTOU tests.
+- [ ] Verify every tool execution route, approval ledger and emergency-stop/pause enforcement before enabling production adapters.
 
-Known blockers are listed in [UNITY_COMPATIBILITY_AUDIT.md](UNITY_COMPATIBILITY_AUDIT.md). Current Core and inference projects still target `net10.0`; no Unity project or Unity build is verified.
+The Unity portable-integration workflow passing is not equivalent to a Unity Editor compile or Windows player build. Preserve the Godot 4.8 application as the existing runnable desktop until Unity runtime gates pass.
+
+Known blockers and evidence are listed in [UNITY_COMPATIBILITY_AUDIT.md](UNITY_COMPATIBILITY_AUDIT.md) and [REPOSITORY_AUDIT_2026-12-20.md](REPOSITORY_AUDIT_2026-12-20.md).
 
 ## Intelligence target — Luna-level product aspiration
 
