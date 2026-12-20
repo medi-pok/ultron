@@ -10,13 +10,20 @@ namespace Ultron.Application.Orchestration
     public sealed class TaskOrchestrationService
     {
         private readonly ITaskRepository _tasks;
+        private readonly IAgentCapabilityDirectory _agents;
         private readonly IWorkItemExecutor _executor;
         private readonly IEventJournal _events;
         private readonly IClock _clock;
 
-        public TaskOrchestrationService(ITaskRepository tasks, IWorkItemExecutor executor, IEventJournal events, IClock clock)
+        public TaskOrchestrationService(
+            ITaskRepository tasks,
+            IAgentCapabilityDirectory agents,
+            IWorkItemExecutor executor,
+            IEventJournal events,
+            IClock clock)
         {
             _tasks = tasks ?? throw new ArgumentNullException(nameof(tasks));
+            _agents = agents ?? throw new ArgumentNullException(nameof(agents));
             _executor = executor ?? throw new ArgumentNullException(nameof(executor));
             _events = events ?? throw new ArgumentNullException(nameof(events));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
@@ -33,10 +40,15 @@ namespace Ultron.Application.Orchestration
         public async Task<WorkItem> AssignAsync(Guid taskId, string agentId, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(agentId)) throw new ArgumentException("Agent ID is required.", nameof(agentId));
+            var normalizedAgentId = agentId.Trim();
+            var agent = await _agents.FindAsync(normalizedAgentId, cancellationToken).ConfigureAwait(false);
+            if (agent == null)
+                throw new InvalidOperationException("The assigned agent is not registered.");
+
             var current = await RequireTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
             var assigned = TaskStateMachine.Transition(current, WorkItemStatus.Assigned);
             assigned = new WorkItem(assigned.Id, assigned.Title, assigned.Description, assigned.CreatedBy, assigned.CreatedAt,
-                agentId.Trim(), assigned.Status, assigned.Attempt, assigned.ResultSummary, assigned.BlockReason,
+                agent.Id, assigned.Status, assigned.Attempt, assigned.ResultSummary, assigned.BlockReason,
                 assigned.ParentTaskId, assigned.DelegationDepth);
             await _tasks.SaveAsync(assigned, cancellationToken).ConfigureAwait(false);
             await RecordAsync("task.assigned", assigned, cancellationToken).ConfigureAwait(false);
@@ -65,8 +77,6 @@ namespace Ultron.Application.Orchestration
             }
             catch (Exception exception)
             {
-                // An executor exception must never strand a task in Running. Persist the
-                // terminal failure independently of the caller's cancellation token.
                 var failed = running.WithState(
                     WorkItemStatus.Failed,
                     blockReason: "Executor threw " + exception.GetType().Name + ".");
@@ -82,8 +92,6 @@ namespace Ultron.Application.Orchestration
                     running.AssignedAgentId, WorkItemStatus.Failed, running.Attempt, null,
                     string.IsNullOrWhiteSpace(result.FailureReason) ? "Executor reported failure." : result.FailureReason,
                     running.ParentTaskId, running.DelegationDepth);
-            // Once the executor has returned, the outcome is authoritative. Do not let a late
-            // caller cancellation strand the persisted task in Running.
             await _tasks.SaveAsync(final, CancellationToken.None).ConfigureAwait(false);
             await RecordAsync(final.Status == WorkItemStatus.Succeeded ? "task.succeeded" : "task.failed", final, CancellationToken.None).ConfigureAwait(false);
             return final;
@@ -97,7 +105,7 @@ namespace Ultron.Application.Orchestration
 
         private Task RecordAsync(string eventType, WorkItem task, CancellationToken token)
         {
-            var payload = "{\"taskId\":\"" + task.Id.ToString("D") + "\",\"status\":\"" + task.Status + "\"}";
+            var payload = "{\\"taskId\\":\\"" + task.Id.ToString("D") + "\\",\\"status\\":\\"" + task.Status + "\\"}";
             return _events.AppendAsync(new ApplicationEvent(0, Guid.NewGuid(), eventType, _clock.UtcNow, payload), token);
         }
     }
