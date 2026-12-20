@@ -99,6 +99,12 @@ namespace Ultron.Application.Ports
         string ResolvePath(string relativePath);
     }
 
+    public interface IWorkspaceFileAccess
+    {
+        Task<string> ReadTextAsync(string relativePath, CancellationToken cancellationToken);
+        Task WriteTextAsync(string relativePath, string contents, CancellationToken cancellationToken);
+    }
+
     public interface IWorkItemExecutor
     {
         Task<WorkItemExecutionResult> ExecuteAsync(WorkItem task, CancellationToken cancellationToken);
