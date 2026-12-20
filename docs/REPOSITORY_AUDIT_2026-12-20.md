@@ -97,7 +97,7 @@ Regression tests were added for both cases. GitHub Actions run [50570972051](htt
 
 ## Findings and remaining work
 
-### Fixed in this pass; CI pending
+### Fixed in this pass; CI verified
 - **Delegation cancellation:** thrown executor exceptions now cancel running sibling tasks; regression test `UnexpectedSpecialistExceptionCancelsRunningSibling`.
 - **Execution-control disposal race:** emergency stop now handles concurrent disposal; regression test `EmergencyStopAndDisposeCanRaceWithoutThrowing`.
 
