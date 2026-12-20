@@ -56,7 +56,8 @@ public sealed class TaskExecutionEngineTests
         var result = await engine.ExecuteAsync(task.Id);
 
         Assert.Equal(WorkItemStatus.Failed, result.Status);
-        Assert.Contains("test failure", result.BlockReason);
+        Assert.DoesNotContain("test failure", result.BlockReason);
+        Assert.Equal("Execution failed due to an internal error.", result.BlockReason);
     }
 
     [Fact]
