@@ -76,20 +76,13 @@ public sealed class AgentDelegationCoordinator
             return (Assignment: assignment, Agent: agent);
         }).ToArray();
 
-        var runningParent = parent.Status == WorkItemStatus.Running
-            ? parent
-            : _orchestrator.Transition(directorTaskId, WorkItemStatus.Running);
-        var childTasks = new List<WorkItem>(validated.Length);
-        foreach (var item in validated)
-        {
-            var child = _orchestrator.Submit(
+        var childTasks = _orchestrator.CreateAssignedChildTasks(
+            directorTaskId,
+            validated.Select(item => (
+                item.Agent.Id,
                 item.Assignment.Title.Trim(),
-                item.Assignment.Description.Trim(),
-                runningParent.AssignedAgentId!,
-                runningParent.Id,
-                runningParent.DelegationDepth + 1);
-            childTasks.Add(_orchestrator.Assign(child.Id, item.Agent.Id));
-        }
+                item.Assignment.Description.Trim())).ToArray());
+        var runningParent = _orchestrator.GetTask(directorTaskId);
 
         WorkItem[] completed;
         try
@@ -162,13 +155,12 @@ public sealed class AgentDelegationCoordinator
         }
 
         var reviewDescription = BuildReviewBrief(runningParent, completed);
-        var review = _orchestrator.Submit(
-            $"Review: {runningParent.Title}",
-            reviewDescription,
-            runningParent.AssignedAgentId!,
-            runningParent.Id,
-            runningParent.DelegationDepth + 1);
-        review = _orchestrator.Assign(review.Id, inspector.Id);
+        var review = _orchestrator.CreateAssignedChildTasks(
+            directorTaskId,
+            new[]
+            {
+                (inspector.Id, $"Review: {runningParent.Title}", reviewDescription)
+            })[0];
         WorkItem reviewed;
         try
         {
