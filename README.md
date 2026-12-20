@@ -1,83 +1,109 @@
 # ULTRON
 
-**ULTRON** is an offline-first Windows desktop command center for coordinating specialist AI work through a native Godot .NET interface and a C#/.NET core.
+**ULTRON** is an offline-first Windows desktop command center for coordinating six specialist AI roles through a truthful, event-driven workspace. The long-term product combines a native desktop interface, local inference, bounded agent collaboration, durable memory and an interactive 3D office.
 
-> The world is the interface. The orchestration engine is the brain. Local models provide intelligence.
+> The orchestration engine is the source of truth. Models reason over supplied context. The interface shows only work supported by real events.
 
-## Current development branch
+## Current development status
 
-This branch, `feat/isometric-ai-civilization`, develops the interactive isometric office world while preserving the existing command center. It is a work-in-progress feature branch, not a release candidate.
+The active development branch is `rewrite/unity-6-migration`. It is an architecture and compatibility-audit branch, **not a Unity implementation or release candidate**.
 
-- Native Godot 4.8 .NET desktop application targeting Windows x64.
-- C# / .NET 10 Core for agent profiles, task lifecycle, bounded execution, delegation, event publication and policy checks.
-- Godot command center with Overview, World, Agents, Tasks, Models, Activity and Settings pages.
-- Procedural modern-office blockout: reception, open work area, meeting room, director nook, archive and lounge.
-- Six friendly AI persona placeholders with status indicators synchronized from the Core orchestrator's task snapshot.
-- Ambient persona movement is visual decoration only; it is not presented as real task progress.
-- Director planning through an injected inference provider; specialist tasks are bounded by policy and routed to Inspector review.
-- Optional local llama.cpp OpenAI-compatible server adapter, restricted to loopback HTTP.
-- Emergency stop, pause/resume dispatch and cancellation controls.
-- Local inference endpoint configuration is distinct from verified server connectivity.
+- Current audited branch head: `53bd595217dbae1eecb8bbb9c994050a71dceb5c`.
+- Existing desktop application in this repository is still **Godot 4.8 .NET (Mono)**.
+- Existing Core and llama.cpp adapter still target **.NET 10**.
+- The proposed Unity target is **Unity 6.7 LTS, Editor 6000.7.x**, using the stable Mono backend.
+- The Unity project has not yet been generated. No Unity compilation, player build or runtime has been verified.
+- The latest Core CI run on this branch passed **52 tests**. This verifies the .NET 10 Core/test suite only; it does not prove Unity compatibility, Windows packaging, GUI behavior or real model inference.
 
-## Repository layout
+See [the Unity migration plan](docs/UNITY_MIGRATION_PLAN.md) and [the compatibility audit](docs/UNITY_COMPATIBILITY_AUDIT.md) for the current blockers and acceptance gates.
 
-- `src/Ultron.Core` — engine-independent domain, task orchestration, execution and event contracts.
-- `src/Ultron.Desktop` — Godot .NET desktop application, command-center UI and 3D office scene.
-- `src/Ultron.Inference.LlamaCpp` — loopback-only llama.cpp server adapter.
+## Product vision
+
+ULTRON has six runtime specialist roles:
+
+| Role | Responsibility |
+|---|---|
+| Director | Plans goals, decomposes work and coordinates specialists. |
+| Researcher | Evaluates supplied sources and technical evidence. |
+| Engineer | Designs and implements approved technical changes. |
+| Analyst | Evaluates data, trade-offs and measurable outcomes. |
+| Inspector | Independently reviews results, tests and risks. |
+| Archivist | Maintains traceable documentation and durable knowledge. |
+
+The next intelligence milestone is a **Luna-level product target**, not a claim about current capability. It means measurable improvements in reasoning, planning, memory, retrieval with provenance, bounded collaboration, self-audit and recovery. The intended control loop is:
+
+`observe → reason → plan → request permission → execute → verify → reflect`
+
+Every action and progress claim must be backed by a real execution event, log or test result. ULTRON must not fabricate browsing, file access, tool use, agent activity or successful outcomes.
+
+The intended desktop sections are Overview, World, Agents, Tasks, Models, Activity and Settings. The office should be a comfortable, human-scale contemporary workspace rather than a cyberpunk or spaceship environment. Persona movement and animation must be driven by real task state, not decorative timers.
+
+## Current repository layout
+
+- `src/Ultron.Core` — engine-independent agent, task, execution, policy and event contracts.
+- `src/Ultron.Inference.LlamaCpp` — local llama.cpp OpenAI-compatible HTTP adapter.
+- `src/Ultron.Desktop` — existing Godot .NET desktop UI and isometric office prototype.
 - `tests/Ultron.Core.Tests` — Core and inference-adapter unit tests.
 - `config` — safe example configuration.
-- `docs` — architecture, agent roles, quality gates, decisions and roadmap.
-- `ci`, `.circleci`, `.github/workflows` — build and validation scripts.
-- `models`, `data`, `workspace` — local runtime directories; user data, model weights and generated databases are not committed.
+- `docs` — architecture, migration, compatibility, quality gates and roadmap.
+- `ci`, `.circleci`, `.github/workflows` — build and validation automation.
+- `models`, `data`, `workspace` — local runtime directories; model weights, databases and user data are not committed.
 
-## Requirements
+## Requirements for the existing Godot application
 
 - Windows 10/11 x64.
 - .NET 10 SDK.
-- Godot 4.8 .NET (Mono) build and matching export templates for desktop builds.
-- Optional: a separately started local llama.cpp server exposing the OpenAI-compatible chat-completions endpoint.
+- Godot 4.8 .NET (Mono) editor and matching export templates.
+- Optional: a separately started local llama.cpp server exposing an OpenAI-compatible chat-completions endpoint.
 
-## Build and test
+**These are requirements for the current Godot project, not for a Unity build.** The Unity migration requires a verified Unity-compatible portable Core before any .NET 10 assemblies can be consumed by Unity.
 
-Run Core tests:
+## Build and test the existing Core
+
+Run the Core test suite from the repository root:
 
 ```powershell
 dotnet test .\tests\Ultron.Core.Tests\Ultron.Core.Tests.csproj
 ```
 
-Open `src/Ultron.Desktop/project.godot` with the Godot 4.8 .NET editor to run the desktop application from source.
+Open `src/Ultron.Desktop/project.godot` with Godot 4.8 .NET to run the current desktop prototype. The Windows export script is `ci/build-windows.ps1`. CI workflows are under `.github/workflows/`.
 
-The Windows export script is `ci/build-windows.ps1`. GitHub Actions validation workflows are under `.github/workflows/`.
+## Implemented in source
 
-## Implemented versus not yet verified
+- Agent role profiles and task domain models.
+- Explicit task lifecycle transitions.
+- Bounded in-process task execution with pause, cancellation and latched emergency stop.
+- Director planning through an injected provider, constrained JSON parsing and registered-specialist validation.
+- Bounded specialist delegation followed by Inspector review.
+- Provider-neutral inference contracts.
+- A loopback-only llama.cpp HTTP adapter; it does not start processes or download models.
+- A process-local Core event publisher with subscriber-failure diagnostics and task lifecycle events.
+- A Godot command-center prototype and procedural office blockout.
 
-**Implemented in source:**
-- Agent and task domain models with guarded state transitions.
-- Bounded task execution, cancellation, pause/resume and latched emergency stop.
-- Director plan parsing and validation against registered specialist IDs and policy limits.
-- Specialist delegation followed by Inspector review.
-- Process-local event publication with subscriber-failure diagnostics.
-- Loopback-only llama.cpp HTTP adapter.
-- Native Godot command-center UI and procedural office scene.
-- Persona status indicators driven by actual orchestrator task snapshots.
+These are source-level statements. They do not imply every feature has been validated in an end-to-end Windows runtime.
 
-**Not yet proven by a successful end-to-end runtime test on this branch:**
-- Windows graphical launch, resize behavior and interactive acceptance of every UI control.
-- Godot headless C# build and Windows x64 export for the latest commit.
-- Successful connection to a real local llama.cpp server and real GGUF inference.
-- Real task-event-driven persona navigation, seating and collaboration; current persona movement remains ambient.
-- Theme/persona customization and persistent settings.
-- Imported third-party office assets, persistent SQLite task history, durable agent memory, independent specialist model processes, model download/management and autonomous computer control.
+## Not yet implemented or not yet verified
 
-Six specialist roles are profiles routed through the configured inference provider; they are not six independent model processes. A configured endpoint does not prove that a model server is running or reachable.
+- Unity 6.7 project generation, portable Core extraction and Unity Mono compilation.
+- A durable SQLite store, schema migrations, persistent memory and retrieval with provenance.
+- Production tool adapters with capability-based allowlists, approval records and enforced workspace boundaries.
+- Independent worker processes, authenticated cross-process event transport and durable event replay.
+- Real task-event-driven persona navigation and collaboration in the desktop world.
+- A successful end-to-end connection to a real local llama.cpp server and GGUF model on Windows.
+- Windows graphical acceptance, reproducible packaged player, installer and uninstaller.
+- Measured model routing, resource scheduling, benchmarks and recovery evaluations.
 
-## Safety boundaries
+The six roles currently share the configured inference-provider architecture; they are not six independent model processes. A configured endpoint does not prove that a server is running or reachable. Ambient character movement in the current Godot prototype is decorative and must not be interpreted as task progress.
 
-- The llama.cpp adapter accepts loopback HTTP only; it does not start processes or download models.
+## Safety and trust boundaries
+
+- The current llama.cpp adapter accepts loopback HTTP only.
+- The adapter does not launch processes, download models or contact remote hosts.
 - Unrestricted shell execution is disabled by default.
-- External network access, software installation and destructive file operations require approval under policy.
+- External network access, software installation and destructive file operations require approval under the intended policy.
+- File operations must remain inside an explicitly approved ULTRON workspace.
 - Keep credentials, tokens, private datasets and personal data out of Git, prompts, logs and event payloads.
-- File operations must remain inside the explicitly approved ULTRON workspace.
+- A documented role or planned feature is not a running worker. Report only actions supported by evidence.
 
 ## Documentation
 
@@ -85,11 +111,13 @@ Six specialist roles are profiles routed through the configured inference provid
 - [Architecture](docs/ARCHITECTURE.md)
 - [Agent team](docs/AGENT_TEAM.md)
 - [Agent Command Center](docs/AGENT_COMMAND_CENTER.md)
+- [Unity migration plan](docs/UNITY_MIGRATION_PLAN.md)
+- [Unity compatibility audit](docs/UNITY_COMPATIBILITY_AUDIT.md)
 - [Isometric world art plan](docs/ISOMETRIC_WORLD_ART_PLAN.md)
 - [Asset attribution](ASSET_ATTRIBUTION.md)
-- [Quality gates](docs/ULTRON-UI-QUALITY-GATES.md)
+- [UI quality gates](docs/ULTRON-UI-QUALITY-GATES.md)
 - [Roadmap](docs/ROADMAP.md)
-- [Current audit](docs/AUDIT-2026-12-11.md)
+- [Historical audit](docs/AUDIT-2026-12-11.md)
 
 ## License
 
