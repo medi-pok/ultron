@@ -129,7 +129,7 @@ public sealed class AgentDelegationCoordinator
             if (current.Status == WorkItemStatus.Running)
                 current = _orchestrator.Transition(
                     directorTaskId, WorkItemStatus.Failed,
-                    $"Specialist execution threw: {exception.Message}");
+                    "Specialist execution failed due to an internal error. See restricted diagnostic logs.");
             return new DelegationExecutionResult(current, _orchestrator.Tasks
                 .Where(task => task.ParentTaskId == directorTaskId).ToArray(), null,
                 "Specialist execution failed unexpectedly; Inspector review was skipped.");
@@ -191,12 +191,12 @@ public sealed class AgentDelegationCoordinator
             var currentReview = _orchestrator.GetTask(review.Id);
             if (currentReview.Status is WorkItemStatus.Assigned or WorkItemStatus.Running)
                 currentReview = _orchestrator.Transition(
-                    review.Id, WorkItemStatus.Failed, $"Inspector execution threw: {exception.Message}");
+                    review.Id, WorkItemStatus.Failed, "Inspector execution failed due to an internal error. See restricted diagnostic logs.");
 
             var currentParent = _orchestrator.GetTask(directorTaskId);
             if (currentParent.Status == WorkItemStatus.Running)
                 currentParent = _orchestrator.Transition(
-                    directorTaskId, WorkItemStatus.Failed, $"Inspector execution failed: {exception.Message}");
+                    directorTaskId, WorkItemStatus.Failed, "Inspector execution failed due to an internal error. See restricted diagnostic logs.");
             return new DelegationExecutionResult(
                 currentParent, completed, currentReview, "Inspector review failed unexpectedly.");
         }
