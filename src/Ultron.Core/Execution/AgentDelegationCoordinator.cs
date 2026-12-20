@@ -129,7 +129,7 @@ public sealed class AgentDelegationCoordinator
             if (current.Status == WorkItemStatus.Running)
                 current = _orchestrator.Transition(
                     directorTaskId, WorkItemStatus.Failed,
-                    "Specialist execution failed due to an internal error. See restricted diagnostic logs.");
+                    "Specialist execution failed due to an internal error.");
             return new DelegationExecutionResult(current, _orchestrator.Tasks
                 .Where(task => task.ParentTaskId == directorTaskId).ToArray(), null,
                 "Specialist execution failed unexpectedly; Inspector review was skipped.");
