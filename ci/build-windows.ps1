@@ -82,7 +82,7 @@ try {
     Write-Host "===== Create explicit .NET solution for Godot export ====="
     $solution = Join-Path $project "Ultron.Desktop.sln"
     if (-not (Test-Path -LiteralPath $solution)) {
-        dotnet new sln --name "Ultron.Desktop" --format sln --output $project --no-restore
+        dotnet new sln --name "Ultron.Desktop" --format sln --output $project
         if ($LASTEXITCODE -ne 0) { throw "Creating the Godot .NET solution failed with exit code $LASTEXITCODE" }
     }
     dotnet sln $solution add (Join-Path $project "Ultron.Desktop.csproj")
