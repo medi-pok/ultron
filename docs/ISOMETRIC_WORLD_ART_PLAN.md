@@ -52,8 +52,9 @@ These should feel like connected parts of one believable office, not separate ga
 
 ## Runtime and architecture
 
-- Godot 4.8 .NET / C# remains the primary implementation.
-- Keep the existing desktop command center and orchestration architecture.
+- The existing procedural office prototype is implemented in Godot 4.8 .NET / C#.
+- The active migration decision targets Unity 6.7 for the future desktop; the Godot scene is a visual/reference baseline, not the active target engine.
+- Keep the office art requirements engine-independent and preserve the orchestration boundary.
 - The office is a real interactive 3D scene, not a static background image.
 - Keep performance practical for Windows PCs with 8 GB VRAM.
 - Use GDScript only where it clearly improves a Godot-specific implementation; do not rewrite the existing application unnecessarily.
@@ -99,7 +100,7 @@ Maintain `ASSET_ATTRIBUTION.md` with each imported asset's exact title, creator,
 
 ## Current implementation status
 
-The current branch `feat/isometric-ai-civilization` contains only an early procedural isometric prototype with placeholder geometry and ambient persona bobbing. It is **not** the final art direction. The updated target is a realistic, slightly modern office. Free asset candidates have not yet been imported or runtime-verified.
+The existing Godot desktop contains an early procedural isometric prototype with placeholder geometry and ambient persona bobbing. The active branch `rewrite/unity-6-migration` preserves that prototype as reference while targeting Unity 6.7; it is **not** the final art direction or a Unity implementation. Free asset candidates have not yet been imported or runtime-verified.
 
 
 ## Curated public asset shortlist (research pass)
@@ -157,7 +158,7 @@ A single connected office floor, viewed from a fixed 35–45 degree isometric ca
 - Persona motion is still ambient; there is no task-specific walking, sitting, collaboration or navigation yet.
 - The office still uses procedural meshes. Candidate free asset packs have not been downloaded, license-checked from their archives or imported.
 - Theme/persona customization and persistent settings are not implemented.
-- The latest GitHub Actions run is the first automated validation attempt for this scene; its result must be checked before claiming a successful build.
+- Historical note: this statement described the first automated validation attempt in the original Godot feature branch. Check the live CI run for the current commit before making any build claim.
 - Windows GUI runtime, Windows x64 export, visual acceptance and performance profiling remain unverified.
 
 ### Next Golden Sequence pass
