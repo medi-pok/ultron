@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Ultron.Domain.Agents;
+using Ultron.Domain.Tasks;
+
+namespace Ultron.Application.Ports
+{
+    public interface IClock
+    {
+        DateTimeOffset UtcNow { get; }
+    }
+
+    public interface ITaskRepository
+    {
+        Task<WorkItem?> GetAsync(Guid taskId, CancellationToken cancellationToken);
+        Task SaveAsync(WorkItem task, CancellationToken cancellationToken);
+    }
+
+    public interface IEventJournal
+    {
+        Task AppendAsync(ApplicationEvent item, CancellationToken cancellationToken);
+        Task<IReadOnlyList<ApplicationEvent>> ReadAfterAsync(long sequence, int limit, CancellationToken cancellationToken);
+    }
+
+    public interface IInferenceGateway
+    {
+        Task<InferenceResult> GenerateAsync(InferenceInput input, CancellationToken cancellationToken);
+    }
+
+    /// <summary>
+    /// Central authorization port. Implementations must deny by default and evaluate
+    /// current policy at execution time; agent prompts or plans are never authorization.
+    /// </summary>
+    public interface IToolAuthorizationService
+    {
+        Task<ToolAuthorizationDecision> AuthorizeAsync(
+            ToolAuthorizationRequest request,
+            CancellationToken cancellationToken);
+    }
+
+    public enum ToolRiskLevel
+    {
+        ReadOnly,
+        WorkspaceWrite,
+        ExternalNetwork,
+        SoftwareInstallation,
+        Destructive
+    }
+
+    public sealed class ToolAuthorizationRequest
+    {
+        public string AgentId { get; }
+        public string ToolId { get; }
+        public ToolRiskLevel RiskLevel { get; }
+        public string? TargetPath { get; }
+
+        public ToolAuthorizationRequest(string agentId, string toolId, ToolRiskLevel riskLevel, string? targetPath)
+        {
+            if (string.IsNullOrWhiteSpace(agentId)) throw new ArgumentException("Agent ID is required.", nameof(agentId));
+            if (string.IsNullOrWhiteSpace(toolId)) throw new ArgumentException("Tool ID is required.", nameof(toolId));
+            AgentId = agentId.Trim();
+            ToolId = toolId.Trim();
+            RiskLevel = riskLevel;
+            TargetPath = targetPath;
+        }
+    }
+
+    public sealed class ToolAuthorizationDecision
+    {
+        public bool IsAllowed { get; }
+        public bool RequiresHumanApproval { get; }
+        public string Reason { get; }
+
+        public ToolAuthorizationDecision(bool isAllowed, bool requiresHumanApproval, string reason)
+        {
+            IsAllowed = isAllowed;
+            RequiresHumanApproval = requiresHumanApproval;
+            Reason = reason ?? string.Empty;
+        }
+
+        public static ToolAuthorizationDecision Deny(string reason)
+        {
+            return new ToolAuthorizationDecision(false, false, reason);
+        }
+    }
+
+    public sealed class ApplicationEvent
+    {
+        public long Sequence { get; }
+        public Guid EventId { get; }
+        public string EventType { get; }
+        public DateTimeOffset OccurredAt { get; }
+        public string PayloadJson { get; }
+
+        public ApplicationEvent(long sequence, Guid eventId, string eventType, DateTimeOffset occurredAt, string payloadJson)
+        {
+            if (sequence < 0) throw new ArgumentOutOfRangeException(nameof(sequence));
+            if (eventId == Guid.Empty) throw new ArgumentException("Event ID is required.", nameof(eventId));
+            if (string.IsNullOrWhiteSpace(eventType)) throw new ArgumentException("Event type is required.", nameof(eventType));
+            if (string.IsNullOrWhiteSpace(payloadJson)) throw new ArgumentException("Event payload is required.", nameof(payloadJson));
+            Sequence = sequence;
+            EventId = eventId;
+            EventType = eventType.Trim();
+            OccurredAt = occurredAt;
+            PayloadJson = payloadJson;
+        }
+    }
+
+    public sealed class InferenceInput
+    {
+        public string AgentId { get; }
+        public string SystemPrompt { get; }
+        public string UserPrompt { get; }
+        public int MaxOutputTokens { get; }
+
+        public InferenceInput(string agentId, string systemPrompt, string userPrompt, int maxOutputTokens)
+        {
+            if (string.IsNullOrWhiteSpace(agentId)) throw new ArgumentException("Agent ID is required.", nameof(agentId));
+            if (string.IsNullOrWhiteSpace(systemPrompt)) throw new ArgumentException("System prompt is required.", nameof(systemPrompt));
+            if (string.IsNullOrWhiteSpace(userPrompt)) throw new ArgumentException("User prompt is required.", nameof(userPrompt));
+            if (maxOutputTokens < 1 || maxOutputTokens > 8192) throw new ArgumentOutOfRangeException(nameof(maxOutputTokens));
+            AgentId = agentId;
+            SystemPrompt = systemPrompt;
+            UserPrompt = userPrompt;
+            MaxOutputTokens = maxOutputTokens;
+        }
+    }
+
+    public sealed class InferenceResult
+    {
+        public string Text { get; }
+        public string ModelId { get; }
+
+        public InferenceResult(string text, string modelId)
+        {
+            Text = text ?? string.Empty;
+            ModelId = modelId ?? string.Empty;
+        }
+    }
+}
