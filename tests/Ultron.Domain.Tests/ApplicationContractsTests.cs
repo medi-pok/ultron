@@ -17,6 +17,13 @@ namespace Ultron.Domain.Tests
         }
 
         [Fact]
+        public void SuccessfulExecutionRequiresAResultSummary()
+        {
+            Assert.Throws<ArgumentException>(() =>
+                new WorkItemExecutionResult(true, "  "));
+        }
+
+        [Fact]
         public void InferenceInputRejectsUnboundedTokenRequests()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() =>
