@@ -88,7 +88,7 @@ It should be evaluated through task completion, provenance/groundedness, tool-po
 - Version-1 process-local event publisher.
 - Godot command-center UI and procedural isometric office prototype.
 
-**Test evidence:** GitHub Actions Core CI run [50570822728](https://github.com/medi-pok/ultron/actions/runs/50570822728) passed 53 tests on commit `6a1644e3a5944b9de95f354898225cb4735b3d2b`. This is a .NET 10 Core/test result only.
+**Test evidence:** GitHub Actions Core CI run [50570972051](https://github.com/medi-pok/ultron/actions/runs/50570972051) passed 54 tests on commit `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79`. This is a .NET 10 Core/test result only.
 
 **Not implemented or not verified:** Unity project/compile/player, SQLite, durable memory, tool execution, independent workers, cross-process events, task-driven persona navigation, real GGUF inference on Windows, Windows GUI acceptance, installer/uninstaller.
 
