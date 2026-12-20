@@ -291,7 +291,7 @@ public partial class IsometricWorld : Node3D
                 Position = new Vector3(0, 1.58f, 0),
                 FontSize = 16,
                 PixelSize = 0.0042f,
-                Billboard = BaseMaterial3D.BillboardMode.Enabled,
+                Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
                 Modulate = new Color("#aab4b8"),
                 OutlineSize = 3,
                 OutlineModulate = new Color("#f4f1e9")
@@ -333,14 +333,14 @@ public partial class IsometricWorld : Node3D
     {
         var world = new WorldEnvironment
         {
-            Environment = new Environment
+            Environment = new Godot.Environment
             {
-                BackgroundMode = Environment.BGMode.Color,
+                BackgroundMode = Godot.Environment.BGMode.Color,
                 BackgroundColor = new Color("#dce5e4"),
-                AmbientLightSource = Environment.AmbientSource.Color,
+                AmbientLightSource = Godot.Environment.AmbientSource.Color,
                 AmbientLightColor = new Color("#fff1dc"),
                 AmbientLightEnergy = 0.72f,
-                TonemapMode = Environment.ToneMapper.Filmic
+                TonemapMode = Godot.Environment.ToneMapper.Filmic
             }
         };
         AddChild(world);
@@ -373,7 +373,7 @@ public partial class IsometricWorld : Node3D
             Position = position,
             FontSize = 24,
             PixelSize = 0.0045f,
-            Billboard = BaseMaterial3D.BillboardMode.Enabled,
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             Modulate = color,
             OutlineSize = 4,
             OutlineModulate = new Color("#f4f1e9")
