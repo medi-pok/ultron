@@ -387,3 +387,36 @@ The successful checks do not repair the pass-4 source findings. The application 
 ### Process correction
 
 Do not describe a successful Windows x64 export as a successful Unity player build. Report each engine and workflow separately: Core tests, Godot headless build, Godot Windows export/startup smoke, Unity portable staging, Unity Editor compilation, Unity player build, and GUI acceptance are distinct evidence gates.
+
+
+## Full-repository audit pass 6 — 2026-12-20
+
+**Audited branch head:** `ef91754bbccde3798504034fc1b0f235996934c4`.  
+**Main:** `6aa4cc064b8b2f335c1c4ea459295c5b1f297632`; unchanged during this pass.
+
+### Repository and governance inventory
+
+- Enumerated the complete Git tree: **136 tracked paths**, with no GitHub tree truncation.
+- Compared migration branch with main: **248 commits ahead, 0 behind**. This is a large integration surface, not a small isolated Unity patch.
+- Repository metadata currently reports **public** visibility. The user previously expressed a preference for a private repository; visibility was not changed in this audit because repository-setting changes require explicit approval.
+- Both `main` and `rewrite/unity-6-migration` currently report branch protection disabled. No required status checks or enforced review gate were returned. This creates a governance risk even though this work has not modified main.
+- Five pull requests are currently open (#1, #4, #5, #6 and #7), including multiple overlapping desktop/CI tracks. Their base/head relationships and merge conflicts need reconciliation before any promotion. No PR was merged or changed during this pass.
+
+### Additional source-level findings
+
+1. **Domain task invariants are incomplete.** The Domain `WorkItem` constructor validates IDs, text, enum membership and non-negative counters, but it permits states that are semantically incomplete (for example, Assigned without an agent, Succeeded without a result summary, and Failed without a reason). `TaskStateMachine.Transition` checks only the transition graph; it does not validate the resulting state invariants. Centralize and test state-specific invariants before Domain is treated as the sole policy authority.
+2. **Tool invocation objects are forgeable at the Application boundary.** `AuthorizedToolInvocation` has a public constructor and `IToolInvoker` is a public interface. The gateway is a convention, not a capability boundary enforced by construction. No production tool adapter/composition was found in this branch, so this is a latent bypass risk rather than proof of an active production tool exploit. Make authorized invocation construction internal or use an unforgeable authorization context, and add composition tests.
+3. **Delegation setup is not failure-atomic.** `AgentDelegationCoordinator.ExecutePlanAsync` transitions the parent to Running and creates/assigns child tasks before entering the specialist-execution try/catch. A persistence/assignment exception partway through fan-out can leave a Running parent with a partial set of child tasks. Inspector task creation/assignment also occurs outside the later review execution try/catch. Add a durable orchestration boundary with rollback/compensation and tests for failures at each fan-out/review step.
+4. **Failure text can disclose sensitive data.** Core execution and delegation paths persist exception messages in task block reasons. Exceptions from providers/adapters can contain request fragments, local paths or other sensitive details. Store stable error codes and sanitized operator-safe summaries; keep detailed diagnostics in a redacted local log.
+5. **Domain transition invariants need stronger coverage.** `WithState` and the transition helper can construct terminal or assigned states without enforcing required metadata. Tests should cover every enum state, every allowed transition, forbidden transitions, required assignment identity, success result, failure reason, retry/attempt semantics and preservation/clearing of stale result fields.
+6. **Unity project evidence remains only a shell.** The bootstrap explicitly displays `Runtime composition: NOT YET WIRED`. Its editor build method creates a one-scene smoke-test player; it does not compose the Application services, persistence, execution control, inference provider or UI. The package manifest is empty and there are no committed Unity-generated plugin assemblies or Unity Editor test assemblies. Portable staging checks source references and copies DLLs; it is not a Unity compilation result.
+7. **CI security hardening is incomplete.** Workflows use floating major action tags (for example, `actions/checkout@v4`, `actions/setup-dotnet@v4`, `actions/upload-artifact@v4`, `game-ci/unity-builder@v4`) rather than reviewed immutable commit SHAs. Pin actions and verify downloaded toolchain artifacts. Unity credentials must remain in GitHub Secrets; never copy them into logs or documentation.
+8. **Windows smoke-test scope is narrow.** The current Godot export script launches the executable with `--headless` and checks that it remains alive for eight seconds or exits normally. This is useful process-startup evidence, but it is not GUI acceptance, interactive feature validation, installer validation or Unity player validation.
+
+### Current audit judgement
+
+The branch has credible .NET Core test and Godot Windows export evidence, but is **not production-secure or Unity-release-ready**. Highest-priority blockers remain: atomic durable task/event persistence; a single enforced tool authorization boundary; race-resistant filesystem operations; complete task/delegation state invariants and failure handling; Unity runtime composition and licensed editor/player validation; and repository governance/PR reconciliation.
+
+### Scope limitation and next audit work
+
+This pass inventoried the complete Git tree and reviewed the critical security, orchestration, persistence, inference and Unity integration paths. It is not yet a claim that every line in all 136 paths has received manual line-by-line review. Continue with the remaining Core/UI, build scripts, all tests, workflow YAML, dependency/license inventory and every open PR diff before calling the full audit complete. No source-code repair was made in this pass; changes to repository visibility or branch protection were deliberately not attempted.
