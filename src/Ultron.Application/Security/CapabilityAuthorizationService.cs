@@ -23,21 +23,32 @@ namespace Ultron.Application.Security
         public async Task<ToolAuthorizationDecision> AuthorizeAsync(ToolAuthorizationRequest request, CancellationToken cancellationToken)
         {
             if (request == null) return ToolAuthorizationDecision.Deny("Missing authorization request.");
+            if (!Enum.IsDefined(typeof(ToolRiskLevel), request.RiskLevel))
+                return ToolAuthorizationDecision.Deny("Unknown risk level.");
+
             var agent = await _agents.FindAsync(request.AgentId, cancellationToken).ConfigureAwait(false);
             if (agent == null) return ToolAuthorizationDecision.Deny("Unknown agent.");
             if (!agent.AllowedToolIds.Any(id => string.Equals(id, request.ToolId, StringComparison.Ordinal)))
                 return ToolAuthorizationDecision.Deny("Tool is not in this agent's explicit capability allow-list.");
 
-            if (request.RiskLevel == ToolRiskLevel.WorkspaceWrite)
+            // Any operation carrying a filesystem target must prove that target is inside
+            // the configured workspace, including read-only operations.
+            if (request.RiskLevel == ToolRiskLevel.WorkspaceWrite && string.IsNullOrWhiteSpace(request.TargetPath))
+                return ToolAuthorizationDecision.Deny("Workspace writes require a target path.");
+
+            if (request.RiskLevel == ToolRiskLevel.ReadOnly || request.RiskLevel == ToolRiskLevel.WorkspaceWrite)
             {
-                if (string.IsNullOrWhiteSpace(request.TargetPath))
-                    return ToolAuthorizationDecision.Deny("Workspace writes require a target path.");
-                try { _workspace.ResolvePath(request.TargetPath); }
-                catch (Exception ex) { return ToolAuthorizationDecision.Deny("Workspace boundary rejected the target: " + ex.Message); }
+                if (!string.IsNullOrWhiteSpace(request.TargetPath))
+                {
+                    try { _workspace.ResolvePath(request.TargetPath); }
+                    catch (Exception ex) when (ex is ArgumentException || ex is UnauthorizedAccessException || ex is IOException)
+                    {
+                        return ToolAuthorizationDecision.Deny("Workspace boundary rejected the target.");
+                    }
+                }
             }
-            else if (request.RiskLevel != ToolRiskLevel.ReadOnly && !string.IsNullOrWhiteSpace(request.TargetPath))
+            else if (!string.IsNullOrWhiteSpace(request.TargetPath))
             {
-                // A path supplied for a non-workspace operation is not implicitly trusted.
                 return ToolAuthorizationDecision.Deny("Target paths are only accepted for workspace-scoped operations.");
             }
 
