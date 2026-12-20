@@ -26,14 +26,14 @@ Prefer small, complete changes. Preserve validation, safety boundaries, accessib
 
 ## 3. Current repository state
 
-Last verified 2026-12-20, approximately 10:27 UTC:
+Last verified 2026-12-20, approximately 10:31 UTC:
 
 - Active task branch: `rewrite/unity-6-migration`.
-- Latest source/test commit: `4a72dd205c4017fdc44370fe30e5cadd9a396e7a`; latest documentation commit: `f75b57730a86f4824fb2bfbb4a271286d14c7cc9`. Re-check branch HEAD before each write.
+- Latest passing source/test commit: `a6284aaf2bcda3e806dbd520dd80960b5254c079`; latest source change: `945c34c9a34726605b6c3e90586c9c27931bda6e` (Unity build output path hardening; CI pending at this note). Re-check branch HEAD before each write.
 - Existing desktop source remains Godot 4.8 .NET; Core and llama.cpp adapter remain .NET 10.
 - A Unity project shell exists at `Unity/ULTRON.Unity`. The portable Domain and Application projects target `netstandard2.1` / C# 9, and CI stages their assemblies as Unity plugins. This is not proof of Unity Editor compilation or a working Windows player.
-- GitHub Actions Core CI run `50613216368` passed **55 Core tests and 20 portable Domain/Application/Infrastructure tests**, zero failures and zero skips. The new unknown-agent and symbolic-link regression tests are included.
-- Unity Portable Integration run `50613216444` passed all seven job steps: 20 portable tests, Application build, assembly staging and bootstrap reference checks.
+- GitHub Actions Core CI run `50613570170` passed **55 Core tests and 24 portable Domain/Application/Infrastructure tests**, zero failures and zero skips. The new unknown-agent, removed-agent, symbolic-link, invalid-status, successful-summary and null-executor regression tests are included.
+- Unity Portable Integration run `50613570194` passed all seven job steps: 24 portable tests, Application build, assembly staging and bootstrap reference checks.
 - Unity Windows Player workflow YAML defects were corrected. Runs `50613152516` and `50613216372` passed the portable preflight and license-gate steps. The actual Unity player build and upload steps were skipped because `UNITY_LICENSE` was not configured; no Unity player build result is available.
 - ULTRON Validation run `50612385644` was still in progress at the last check. Re-check before reporting.
 - The full Unity player build, Unity runtime composition, Windows player launch and GUI acceptance remain unverified.
@@ -94,10 +94,13 @@ Apply these patterns to future work; they are based on changes and checks observ
 4. **Typed file arguments:** `file.read` / `file.write` must use `WorkspaceFileArguments`, fixed risk classes and an authorization target matching the typed relative path. Reject free-form input for file tools. Never treat caller-supplied text as an authorized path.
 5. **Authorization is execution-time:** capability allow-lists, workspace resolution and approval checks must run at the central execution gateway immediately before dispatch. A declared role or interface alone does not enforce permissions.
 6. **Filesystem caveat:** checking reparse points and resolving a path twice reduces obvious traversal/link attacks but does not eliminate time-of-check/time-of-use races. Do not call this race-safe until the platform adapter uses handle-based, no-follow operations (or an equivalently strong OS-specific design) and adversarial tests prove it.
-7. **Agent identity caveat:** a non-empty agent ID is not proof that an agent exists. Task assignment must query a mandatory agent directory and reject unknown identities; never make this dependency optional or silently bypass it.
+7. **Agent identity:** a non-empty agent ID is not proof that an agent exists. Task assignment and execution must query a mandatory agent directory; reject unknown identities and re-check immediately before execution. Never make this dependency optional or silently bypass it.
 8. **Failure finalization:** executor exceptions and cancellation races must leave a persisted terminal task state and matching event, using a non-cancelled token for finalization after execution has begun.
 9. **CI diagnosis:** when a workflow run has zero jobs and the registered workflow name falls back to its path, investigate workflow parsing/registration before runner steps or secrets. A colon followed by a space in a plain YAML `run:` scalar can invalidate the workflow; use a block scalar or quote the entire command. When generating YAML through APIs, verify that block scalars contain actual newline characters, not literal backslash-`n` text. Preserve failure evidence.
 10. **Cross-language escaping:** when generating C# source through a JavaScript template or JSON transport, inspect the committed source line and let CI compile it. Over-escaping a JSON string literal can produce `\\` tokens in C# and fail compilation; do not count a successful file write as a code check.
+11. **Executor contracts:** successful executor results must include a non-empty summary. Treat a null executor result as an execution failure and persist a failed state/event; do not leave the task marked Running.
+12. **Domain enum validation:** validate enum values at Domain construction boundaries. Undefined task statuses should fail immediately rather than creating objects that no state transition can handle.
+13. **Unity build paths:** derive project-relative output paths from `Application.dataPath`/the project root, not the editor process working directory. The latest path-hardening edit requires a fresh workflow run.
 
 ## 9. Testing and reporting
 
