@@ -75,7 +75,7 @@ Open `src/Ultron.Desktop/project.godot` with Godot 4.8 .NET to run the current d
 - Director planning through an injected provider, constrained JSON parsing and registered-specialist validation.
 - Bounded specialist delegation followed by Inspector review.
 - Provider-neutral inference contracts.
-- A loopback-only llama.cpp HTTP adapter; it does not start processes or download models.
+- A llama.cpp HTTP adapter whose default-owned client is configured for loopback-only HTTP with redirects disabled; it does not start processes or download models. The public injected-`HttpClient` seam is trusted and can weaken that boundary.
 - A process-local Core event publisher with subscriber-failure diagnostics and task lifecycle events.
 - A Godot command-center prototype and procedural office blockout.
 
@@ -96,7 +96,7 @@ The six roles currently share the configured inference-provider architecture; th
 
 ## Safety and trust boundaries
 
-- The current llama.cpp adapter accepts loopback HTTP only.
+- The desktop accepts loopback HTTP only. The adapter's default-owned client disables redirects; its public injected-`HttpClient` constructor is a trusted seam and can weaken the boundary, so do not inject untrusted clients.
 - The adapter does not launch processes, download models or contact remote hosts.
 - Unrestricted shell execution is disabled by default.
 - External network access, software installation and destructive file operations require approval under the intended policy.
