@@ -11,8 +11,10 @@ The active development branch is `rewrite/unity-6-migration`. It is an architect
 - Existing desktop application in this repository is still **Godot 4.8 .NET (Mono)**.
 - Existing Core and llama.cpp adapter still target **.NET 10**.
 - The proposed Unity target is **Unity 6.7 LTS, Editor 6000.7.x**, using the stable Mono backend.
-- The Unity project has not yet been generated. No Unity compilation, player build or runtime has been verified.
-- GitHub Actions Core CI passed **54 tests** on commit `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79` (run [50570972051](https://github.com/medi-pok/ultron/actions/runs/50570972051)). This verifies the .NET 10 Core/test suite only; it does not prove Unity compatibility, Windows packaging, GUI behavior or real model inference.
+- A Unity 6.7 project shell exists at `Unity/ULTRON.Unity`, pinned to Editor `6000.7.1f1`. Portable Domain/Application assemblies target `netstandard2.1` / C# 9 and are staged by CI; this is not yet an Editor compile or player build.
+- Core CI run [50613216368](https://github.com/medi-pok/ultron/actions/runs/50613216368) passed **55 Core tests and 20 portable tests**, with zero failures or skips.
+- Unity Portable Integration run [50613216444](https://github.com/medi-pok/ultron/actions/runs/50613216444) passed assembly build/staging and bootstrap-reference checks.
+- Unity Windows Player preflight run [50613216372](https://github.com/medi-pok/ultron/actions/runs/50613216372) passed, but the Unity player build/upload steps were skipped because `UNITY_LICENSE` was not configured. No Unity Editor compile, Windows player launch or GUI acceptance is verified.
 
 See [the Unity migration plan](docs/UNITY_MIGRATION_PLAN.md) and [the compatibility audit](docs/UNITY_COMPATIBILITY_AUDIT.md) for the current blockers and acceptance gates.
 
@@ -39,9 +41,13 @@ The intended desktop sections are Overview, World, Agents, Tasks, Models, Activi
 
 ## Current repository layout
 
-- `src/Ultron.Core` — engine-independent agent, task, execution, policy and event contracts.
+- `src/Ultron.Domain` — portable task and agent domain contracts.
+- `src/Ultron.Application` — portable orchestration, authorization and use-case contracts.
+- `src/Ultron.Infrastructure` — SQLite infrastructure adapters; runtime composition remains unverified.
+- `src/Ultron.Core` — existing .NET 10 engine-independent agent, task, execution, policy and event contracts.
 - `src/Ultron.Inference.LlamaCpp` — local llama.cpp OpenAI-compatible HTTP adapter.
 - `src/Ultron.Desktop` — existing Godot .NET desktop UI and isometric office prototype.
+- `Unity/ULTRON.Unity` — Unity 6.7 project shell and bootstrap; real runtime composition is not wired.
 - `tests/Ultron.Core.Tests` — Core and inference-adapter unit tests.
 - `config` — example configuration template (not currently loaded by the desktop application).
 - `docs` — architecture, migration, compatibility, quality gates and roadmap.
@@ -83,7 +89,7 @@ These are source-level statements. They do not imply every feature has been vali
 
 ## Not yet implemented or not yet verified
 
-- Unity 6.7 project generation, portable Core extraction and Unity Mono compilation.
+- Unity 6.7 Editor compilation, Windows player build/launch and runtime composition (the project shell and portable assembly staging exist, but the license-gated player build has not run).
 - A durable SQLite store, schema migrations, persistent memory and retrieval with provenance.
 - Production tool adapters with capability-based allowlists, approval records and enforced workspace boundaries.
 - Independent worker processes, authenticated cross-process event transport and durable event replay.
