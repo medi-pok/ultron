@@ -123,6 +123,7 @@ public sealed class AgentDelegationCoordinatorTests
 
         Assert.True(siblingStarted.Task.IsCompleted);
         Assert.Equal(WorkItemStatus.Failed, result.ParentTask.Status);
+        Assert.Equal("Specialist execution failed due to an internal error.", result.ParentTask.BlockReason);
         Assert.Contains(result.SpecialistTasks, task => task.Status == WorkItemStatus.Cancelled);
         Assert.Null(result.InspectorTask);
     }
