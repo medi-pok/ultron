@@ -37,16 +37,60 @@ namespace Ultron.Application.Ports
         Task<string> InvokeAsync(AuthorizedToolInvocation invocation, CancellationToken cancellationToken);
     }
 
+    public enum WorkspaceFileOperation { ReadText, WriteText }
+
+    /// <summary>Typed file arguments. Paths are never accepted inside free-form tool input.</summary>
+    public sealed class WorkspaceFileArguments
+    {
+        public WorkspaceFileOperation Operation { get; }
+        public string RelativePath { get; }
+        public string? Contents { get; }
+
+        public WorkspaceFileArguments(WorkspaceFileOperation operation, string relativePath, string? contents = null)
+        {
+            if (!Enum.IsDefined(typeof(WorkspaceFileOperation), operation)) throw new ArgumentOutOfRangeException(nameof(operation));
+            if (string.IsNullOrWhiteSpace(relativePath)) throw new ArgumentException("A workspace-relative path is required.", nameof(relativePath));
+            if (operation == WorkspaceFileOperation.WriteText && contents == null) throw new ArgumentNullException(nameof(contents));
+            if (operation == WorkspaceFileOperation.ReadText && contents != null) throw new ArgumentException("Read operations cannot carry file contents.", nameof(contents));
+            Operation = operation;
+            RelativePath = relativePath.Trim();
+            Contents = contents;
+        }
+    }
+
     public sealed class ToolInvocationRequest
     {
         public ToolAuthorizationRequest Authorization { get; }
         public string Input { get; }
+        public WorkspaceFileArguments? WorkspaceFile { get; }
 
         public ToolInvocationRequest(ToolAuthorizationRequest authorization, string input)
         {
             Authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
+            if (IsWorkspaceFileTool(authorization.ToolId))
+                throw new ArgumentException("File tools require typed WorkspaceFileArguments; free-form input is not accepted.", nameof(input));
             Input = input ?? string.Empty;
         }
+
+        public ToolInvocationRequest(ToolAuthorizationRequest authorization, WorkspaceFileArguments workspaceFile)
+        {
+            Authorization = authorization ?? throw new ArgumentNullException(nameof(authorization));
+            WorkspaceFile = workspaceFile ?? throw new ArgumentNullException(nameof(workspaceFile));
+            var expectedTool = workspaceFile.Operation == WorkspaceFileOperation.ReadText ? "file.read" : "file.write";
+            var expectedRisk = workspaceFile.Operation == WorkspaceFileOperation.ReadText ? ToolRiskLevel.ReadOnly : ToolRiskLevel.WorkspaceWrite;
+            if (!string.Equals(authorization.ToolId, expectedTool, StringComparison.Ordinal))
+                throw new ArgumentException("The tool ID does not match the typed file operation.", nameof(authorization));
+            if (authorization.RiskLevel != expectedRisk)
+                throw new ArgumentException("The risk level does not match the typed file operation.", nameof(authorization));
+            if (string.IsNullOrWhiteSpace(authorization.TargetPath) ||
+                !string.Equals(authorization.TargetPath, workspaceFile.RelativePath, StringComparison.Ordinal))
+                throw new ArgumentException("The authorization target must exactly match the typed workspace path.", nameof(authorization));
+            Input = string.Empty;
+        }
+
+        private static bool IsWorkspaceFileTool(string toolId) =>
+            string.Equals(toolId, "file.read", StringComparison.Ordinal) ||
+            string.Equals(toolId, "file.write", StringComparison.Ordinal);
     }
 
     /// <summary>Adapter-facing request; filesystem adapters must use ResolvedTargetPath.</summary>
@@ -57,14 +101,16 @@ namespace Ultron.Application.Ports
         public ToolRiskLevel RiskLevel { get; }
         public string? ResolvedTargetPath { get; }
         public string Input { get; }
+        public WorkspaceFileArguments? WorkspaceFile { get; }
 
-        public AuthorizedToolInvocation(string agentId, string toolId, ToolRiskLevel riskLevel, string? resolvedTargetPath, string input)
+        public AuthorizedToolInvocation(string agentId, string toolId, ToolRiskLevel riskLevel, string? resolvedTargetPath, string input, WorkspaceFileArguments? workspaceFile = null)
         {
             AgentId = agentId;
             ToolId = toolId;
             RiskLevel = riskLevel;
             ResolvedTargetPath = resolvedTargetPath;
             Input = input;
+            WorkspaceFile = workspaceFile;
         }
     }
 
