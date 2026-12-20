@@ -36,20 +36,22 @@ ULTRON should use a small, portable domain/application kernel with explicit port
 
 ## Unity-compatible Core foundation started
 
-A new `Ultron.Domain` project has been added with:
+New `Ultron.Domain` and `Ultron.Application` projects have been added with:
 - `.NET Standard 2.1` target.
 - Explicit C# 9 language version.
 - No UnityEngine, filesystem, networking or .NET Core dependencies.
 - Portable agent descriptors and immutable work-item/state-machine contracts.
 - A small `IsExternalInit` compatibility shim for C# 9 record/init metadata.
-- A separate .NET 10 test host for portable domain tests.
+- A separate .NET 10 test host for portable domain/application contract tests.
+- Application ports for clock, task repository, event journal, inference gateway and tool authorization.
+- Explicit risk categories and a denial decision contract; this is an interface contract only, not yet an enforcing production policy engine.
 
 The legacy `Ultron.Core` remains the running implementation for now. The new domain types deliberately use the `Ultron.Domain` namespace; this avoids silently changing the existing runtime contracts before parity tests and adapters exist. The next migration step is to port behavior behind application-layer ports, then replace legacy types only after parity is demonstrated.
 
 ## Validation gates
 
-- [ ] GitHub Actions builds `Ultron.Domain` against .NET Standard 2.1.
-- [ ] Portable domain tests pass.
+- [x] GitHub Actions built `Ultron.Domain` against .NET Standard 2.1; 3 initial tests passed.
+- [x] Portable domain tests passed in run `50578578085` (3 passed, 0 failed).
 - [ ] Existing Core tests remain green.
 - [ ] Unity 6.7 exact editor patch is installed/pinned and compiles a minimal assembly reference.
 - [ ] Capability authorization and workspace path enforcement exist before any real tool adapter.
