@@ -165,10 +165,6 @@ public sealed class TaskOrchestrator
                     if (string.IsNullOrWhiteSpace(assignment.Title) ||
                         string.IsNullOrWhiteSpace(assignment.Description))
                         throw new ArgumentException("Every child task requires a title and description.", nameof(assignments));
-                    if (agent.Role is AgentRole.Director or AgentRole.Inspector &&
-                        !string.Equals(agent.Id, "inspector", StringComparison.Ordinal))
-                        throw new InvalidOperationException("Director and Inspector roles are reserved for coordination and review.");
-
                     var child = WorkItem.Create(
                         assignment.Title, assignment.Description, parent.AssignedAgentId!) with
                     {
