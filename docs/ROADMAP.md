@@ -19,7 +19,7 @@ Status key: **Implemented** means source exists; **Tested** means a named check 
 - [x] Process-local event envelope/publisher, lifecycle publication and bounded failure diagnostics.
 - [x] Godot command-center pages and procedural office blockout.
 - [x] Task/agent status cards and office indicators reflect the current in-memory orchestrator snapshot.
-- [x] Core regression suite: 55 Core tests and 20 portable Domain/Application/Infrastructure tests passed with zero failures/skips on commit `4a72dd205c4017fdc44370fe30e5cadd9a396e7a` (run [50613216368](https://github.com/medi-pok/ultron/actions/runs/50613216368)).
+- [x] Core regression suite: 55 Core tests and 24 portable Domain/Application/Infrastructure tests passed with zero failures/skips on commit `4a72dd205c4017fdc44370fe30e5cadd9a396e7a` (run [50613637231](https://github.com/medi-pok/ultron/actions/runs/50613637231)).
 
 These tests do not prove Godot GUI behavior, Windows export, real GGUF inference, Unity Editor compilation or a Unity player runtime.
 
@@ -34,7 +34,7 @@ These tests do not prove Godot GUI behavior, Windows export, real GGUF inference
 - [x] Solution graph registers Domain, Application, Infrastructure, Core, Desktop, inference adapter and test projects.
 - [x] Core compatibility state-machine/factory delegates task policy to Domain.
 - [x] Dedicated Unity portable-integration workflow builds/stages Domain and Application DLLs and verifies bootstrap references.
-- [x] Unity Windows workflow YAML repaired; portable preflight passed in run [50613216372](https://github.com/medi-pok/ultron/actions/runs/50613216372).
+- [x] Unity Windows workflow YAML repaired; portable preflight passed in run [50613637239](https://github.com/medi-pok/ultron/actions/runs/50613637239).
 - [ ] Compile the assemblies inside the exact pinned Unity Editor/Mono environment.
 - [ ] Run Unity EditMode/PlayMode tests and build/launch a Windows x64 player. The current workflow's license-gated build was skipped because `UNITY_LICENSE` was not configured.
 - [ ] Wire actual Application runtime composition into Unity; bootstrap currently reports `Runtime composition: NOT YET WIRED`.
@@ -42,6 +42,8 @@ These tests do not prove Godot GUI behavior, Windows export, real GGUF inference
 - [ ] Add atomic task/event persistence and verify recovery semantics.
 - [ ] Replace path-check-plus-file-API access with OS-level handle-based no-follow operations and adversarial TOCTOU tests.
 - [ ] Verify every tool execution route, approval ledger and emergency-stop/pause enforcement before enabling production adapters.
+- [x] Revalidate registered agent identity before assignment and execution; reject unknown or removed agents.
+- [x] Reject undefined task status values, empty success summaries and null executor results; persist executor contract failures as failed tasks/events.
 
 The Unity portable-integration workflow passing is not equivalent to a Unity Editor compile or Windows player build. Preserve the Godot 4.8 application as the existing runnable desktop until Unity runtime gates pass.
 
