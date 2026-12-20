@@ -83,7 +83,6 @@ public sealed class LlamaCppServerProvider : IInferenceProvider, IDisposable
         {
             Timeout = TimeSpan.FromMinutes(5)
         };
-    }
 
     public string ProviderId => "llama.cpp-server";
 
