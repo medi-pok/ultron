@@ -28,7 +28,7 @@
 |---|---|---|
 | A01 | Architecture | Godot baseline and Unity migration boundaries documented; compatibility blockers remain. |
 | A02 | Coordination | Roadmap and acceptance gates maintained on `rewrite/unity-6-migration`. |
-| A03 | Core | .NET 10 Core foundation, execution, delegation and process-local events implemented; 52 tests passed in the recorded CI run at `53bd595`. |
+| A03 | Core | .NET 10 Core foundation, execution, delegation and process-local events implemented; 53 tests passed in GitHub Actions on code/test commit `6a1644e3a5944b9de95f354898225cb4735b3d2b` (run `50570822728`). |
 | A04 | Desktop | Godot UI/office prototype exists; Unity project not generated. Godot UI reads task snapshots but is not subscribed to the versioned Core event publisher. |
 | A05 | Inference | Provider-neutral interface and loopback-only llama.cpp adapter source exist; real GGUF inference on Windows is unverified. |
 | A06 | Memory & Data | SQLite and durable memory are planned; no persistence implementation. |
