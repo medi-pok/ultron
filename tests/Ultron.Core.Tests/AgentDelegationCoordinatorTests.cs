@@ -102,6 +102,32 @@ public sealed class AgentDelegationCoordinatorTests
     }
 
     [Fact]
+    public async Task UnexpectedSpecialistExceptionCancelsRunningSibling()
+    {
+        var orchestrator = CreateOrchestrator(out var parent);
+        var siblingStarted = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var policy = new AutonomyPolicy { MaxActiveTasks = 2 };
+        // Engineer starts first; Researcher deliberately has no registered handler.
+        var engine = new TaskExecutionEngine(
+            orchestrator,
+            policy,
+            [new CancellableSiblingHandler(siblingStarted)]);
+        var coordinator = new AgentDelegationCoordinator(orchestrator, engine, policy);
+
+        var result = await coordinator.ExecutePlanAsync(parent.Id,
+        [
+            new AgentTaskAssignment("engineer", "Long-running specialist", "Wait for cancellation."),
+            new AgentTaskAssignment("researcher", "Missing handler", "Trigger an executor setup failure.")
+        ]).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(siblingStarted.Task.IsCompleted);
+        Assert.Equal(WorkItemStatus.Failed, result.ParentTask.Status);
+        Assert.Contains(result.SpecialistTasks, task => task.Status == WorkItemStatus.Cancelled);
+        Assert.Null(result.InspectorTask);
+    }
+
+    [Fact]
     public void ChildTaskMustIncrementItsParentsDelegationDepth()
     {
         var orchestrator = CreateOrchestrator(out var parent);
