@@ -51,19 +51,10 @@ namespace Ultron.Application.Orchestration
             var running = TaskStateMachine.Transition(current, WorkItemStatus.Running);
             await _tasks.SaveAsync(running, cancellationToken).ConfigureAwait(false);
             await RecordAsync("task.started", running, cancellationToken).ConfigureAwait(false);
+            WorkItemExecutionResult result;
             try
             {
-                var result = await _executor.ExecuteAsync(running, cancellationToken).ConfigureAwait(false);
-                var final = result.Succeeded
-                    ? new WorkItem(running.Id, running.Title, running.Description, running.CreatedBy, running.CreatedAt,
-                        running.AssignedAgentId, WorkItemStatus.Succeeded, running.Attempt, result.Summary, null, running.ParentTaskId, running.DelegationDepth)
-                    : new WorkItem(running.Id, running.Title, running.Description, running.CreatedBy, running.CreatedAt,
-                        running.AssignedAgentId, WorkItemStatus.Failed, running.Attempt, null,
-                        string.IsNullOrWhiteSpace(result.FailureReason) ? "Executor reported failure." : result.FailureReason,
-                        running.ParentTaskId, running.DelegationDepth);
-                await _tasks.SaveAsync(final, cancellationToken).ConfigureAwait(false);
-                await RecordAsync(final.Status == WorkItemStatus.Succeeded ? "task.succeeded" : "task.failed", final, cancellationToken).ConfigureAwait(false);
-                return final;
+                result = await _executor.ExecuteAsync(running, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -72,6 +63,28 @@ namespace Ultron.Application.Orchestration
                 await RecordAsync("task.cancelled", cancelled, CancellationToken.None).ConfigureAwait(false);
                 throw;
             }
+            catch (Exception exception)
+            {
+                // An executor exception must never strand a task in Running. Persist the
+                // terminal failure independently of the caller's cancellation token.
+                var failed = running.WithState(
+                    WorkItemStatus.Failed,
+                    blockReason: "Executor threw " + exception.GetType().Name + ".");
+                await _tasks.SaveAsync(failed, CancellationToken.None).ConfigureAwait(false);
+                await RecordAsync("task.failed", failed, CancellationToken.None).ConfigureAwait(false);
+                throw;
+            }
+
+            var final = result.Succeeded
+                ? new WorkItem(running.Id, running.Title, running.Description, running.CreatedBy, running.CreatedAt,
+                    running.AssignedAgentId, WorkItemStatus.Succeeded, running.Attempt, result.Summary, null, running.ParentTaskId, running.DelegationDepth)
+                : new WorkItem(running.Id, running.Title, running.Description, running.CreatedBy, running.CreatedAt,
+                    running.AssignedAgentId, WorkItemStatus.Failed, running.Attempt, null,
+                    string.IsNullOrWhiteSpace(result.FailureReason) ? "Executor reported failure." : result.FailureReason,
+                    running.ParentTaskId, running.DelegationDepth);
+            await _tasks.SaveAsync(final, cancellationToken).ConfigureAwait(false);
+            await RecordAsync(final.Status == WorkItemStatus.Succeeded ? "task.succeeded" : "task.failed", final, cancellationToken).ConfigureAwait(false);
+            return final;
         }
 
         private async Task<WorkItem> RequireTaskAsync(Guid id, CancellationToken token)
