@@ -14,7 +14,7 @@ Two additional Core correctness issues were found and fixed during this pass:
 1. An unexpected specialist executor exception did not immediately cancel sibling tasks. The coordinator now cancels its linked sibling token on both non-success results and thrown exceptions.
 2. `ExecutionControl.EmergencyStop()` could race with `Dispose()` while cancelling the shared token source. Emergency stop is now idempotent after disposal and tolerates disposal winning the cancellation race.
 
-Regression tests were added for both cases. The latest completed CI run before these two tests passed 53/53 on commit `6a1644e3a5944b9de95f354898225cb4735b3d2b`. The CI runs for the current fix/test commits (`397c0f1` and `ebb134e`) were still queued/in progress at the time of this report. Do not mark the new tests passed until those runs complete.
+Regression tests were added for both cases. GitHub Actions run [50570972051](https://github.com/medi-pok/ultron/actions/runs/50570972051) completed successfully on commit `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79`: **54 passed, 0 failed, 0 skipped**. Both new regression tests are included in that run.
 
 ## File inventory reviewed
 
