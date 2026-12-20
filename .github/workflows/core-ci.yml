@@ -1,0 +1,40 @@
+name: Core CI
+
+on:
+  push:
+    branches: [ main, rewrite/unity-6-migration ]
+  pull_request:
+    branches: [ main, rewrite/unity-6-migration ]
+
+permissions:
+  contents: read
+
+jobs:
+  core-tests:
+    # Core is platform-independent; use Linux CI to avoid unnecessary Windows runner allocation.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
+      - name: Test
+        run: dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj --configuration Release --no-restore
+
+  portable-domain-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore portable domain tests
+        run: dotnet restore tests/Ultron.Domain.Tests/Ultron.Domain.Tests.csproj
+      - name: Test portable domain
+        run: dotnet test tests/Ultron.Domain.Tests/Ultron.Domain.Tests.csproj --configuration Release --no-restore
