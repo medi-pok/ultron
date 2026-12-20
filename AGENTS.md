@@ -29,7 +29,7 @@ Prefer small, complete changes. Preserve validation, safety boundaries, accessib
 Last verified 2026-12-20:
 
 - Active task branch: `rewrite/unity-6-migration`.
-- Latest verified pre-README source/documentation head: `53bd595217dbae1eecb8bbb9c994050a71dceb5c`.
+- Current branch head at this status update: `8d4d662cecca909a1c7bcdfaa581816d5f0e0c0b`. The latest code/test commit is `6a1644e3a5944b9de95f354898225cb4735b3d2b`.
 - README refresh was committed separately after that head; check the live branch before making further edits.
 - Existing source remains a Godot 4.8 .NET application with .NET 10 Core and llama.cpp adapter.
 - Unity migration is still planning and compatibility-audit work. No Unity project, Unity compilation, player build or runtime is verified.
