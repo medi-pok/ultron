@@ -277,4 +277,4 @@ Verdict key: **OK** = file does what its stated purpose requires; **Partial** = 
 
 ### Current validation state
 
-The newest symlink-test commit `4a72dd205c4017fdc44370fe30e5cadd9a396e7a` has triggered fresh Core CI, Unity Portable Integration and Unity Windows Player workflows. Their outcomes were still pending at the time this section was written. Re-check those runs before treating the symlink regression or the latest source snapshot as tested.
+The symlink-test commit `4a72dd205c4017fdc44370fe30e5cadd9a396e7a` passed Core CI run [50613216368](https://github.com/medi-pok/ultron/actions/runs/50613216368): **55 Core tests and 20 portable tests**, zero failures and zero skips. Unity Portable Integration run [50613216444](https://github.com/medi-pok/ultron/actions/runs/50613216444) passed all steps. Unity Windows Player preflight run [50613216372](https://github.com/medi-pok/ultron/actions/runs/50613216372) passed the portable build/staging and license-gate steps; the actual Unity player build and upload were skipped because `UNITY_LICENSE` was not configured.
