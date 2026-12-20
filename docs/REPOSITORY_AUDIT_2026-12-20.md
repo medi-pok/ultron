@@ -139,6 +139,20 @@ The GitHub repository metadata returned `private: false` during this audit. This
 - This is a .NET 10 Core/test result only. It does not prove Godot GUI behavior, Windows export, Unity compatibility, local GGUF inference or installer correctness.
 - The later source/configuration audit fixes below require fresh CI; do not transfer the 54-test result to those commits.
 
+## Follow-up validation — 2026-12-20
+
+Commit `b5329c813cbe9687637e0a99ad0b2945b3dd5567` was validated by GitHub Actions run [50576770913](https://github.com/medi-pok/ultron/actions/runs/50576770913), conclusion **success**:
+
+- Core tests: passed.
+- Godot 4.8 headless C# solution build: passed.
+- Windows x64 desktop project build: passed.
+- Windows x64 export: passed; diagnostics report `ULTRON.exe` size **104,801,160 bytes**.
+- Exported executable startup smoke test: passed; process remained alive for the required 8 seconds.
+- Diagnostics artifact `ultron-windows-diagnostics` reports `build-status.txt: SUCCESS`.
+- Build artifact `ultron-windows-x64` is **76,997,837 bytes**. SHA-256 of the downloaded artifact ZIP: `cf681da1226cc506a36f3e3dfdcba42a014a6a8c697f7c7af16ab6b4ee02c982` (matches GitHub artifact digest).
+
+This closes the previous missing-solution-file export blocker. It does **not** establish interactive GUI acceptance, Unity migration, local GGUF inference, installer/uninstaller correctness, or release readiness. The successful artifact is from the Godot prototype branch, not a Unity build.
+
 ## Audit conclusion
 
 The initial 67-file inventory was corrected after discovering the omitted `docs/DECISIONS/0002-unity-6-migration.md`; the current tree contains 68 tracked files. This content audit reviewed the purpose and implementation of each tracked file. The repository is **not yet fully verified or release-ready**. The remaining Unity compatibility, HTTP client injection boundary, retry semantics, tool enforcement, persistence/memory, worker transport and Windows/runtime gates remain explicit work items.
@@ -161,7 +175,7 @@ Verdict key: **OK** = file does what its stated purpose requires; **Partial** = 
 | `LICENSE` | Declare project license | **OK.** Standard MIT text is present. |
 | `README.md` | User-facing project overview and honest status | **Fix applied.** Removed a stale branch-head SHA and clarified that the example JSON is not loaded by the current desktop. |
 | `ULTRON.sln` | Visual Studio solution containing project components | **Fix applied.** The llama.cpp adapter project was missing from the solution; it is now included with Debug/Release mappings. |
-| `ci/build-windows.ps1` | Restore, compile, export and smoke-test Windows desktop | **Partial.** Has absolute paths, diagnostics, status file, export checks and an 8-second process smoke test. Downloads are not hash-pinned; the smoke test does not verify interactive GUI rendering or main-scene behavior. |
+| `ci/build-windows.ps1` | Restore, compile, export and smoke-test Windows desktop | **CI verified for the audited commit.** Explicit solution generation fixed Godot's prior missing-solution export failure. Windows x64 export and an 8-second headless process smoke test passed in run `50576770913`. Downloads are still not hash-pinned; the smoke test does not verify interactive GUI rendering or main-scene behavior. |
 | `config/ultron.example.json` | Example runtime settings | **Partial/template only.** It is not read by the current Godot desktop; environment variables and Core defaults are used instead. Several policy fields (notably retries and approval flags) have no executor/tool adapter consuming them. |
 | `data/README.md` | Explain local runtime-data directory | **OK.** Clearly says persistence is not implemented and data is ignored by Git. |
 | `docs/AGENT_COMMAND_CENTER.md` | Specify event/office integration status | **Fix applied.** Implementation description is accurate; stale CI count updated. UI is not subscribed to the versioned publisher. |
