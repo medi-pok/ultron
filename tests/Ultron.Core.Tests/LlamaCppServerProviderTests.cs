@@ -10,6 +10,16 @@ namespace Ultron.Core.Tests;
 public sealed class LlamaCppServerProviderTests
 {
     [Fact]
+    public void ProductionHandlerDisablesRedirectsCookiesAndProxy()
+    {
+        using var handler = LlamaCppServerProvider.CreateSafeHandler();
+
+        Assert.False(handler.AllowAutoRedirect);
+        Assert.False(handler.UseCookies);
+        Assert.False(handler.UseProxy);
+    }
+
+    [Fact]
     public async Task GenerateAsyncPostsChatRequestAndParsesResponse()
     {
         HttpRequestMessage? capturedRequest = null;
