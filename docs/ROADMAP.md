@@ -3,7 +3,7 @@
 Status key: **Implemented** means source exists; **Tested** means a named check actually passed; **Planned** means not implemented; **Blocked** means a specific dependency or gate remains.
 
 **Current branch:** `rewrite/unity-6-migration`  
-**Current branch head at this status update:** `8d4d662cecca909a1c7bcdfaa581816d5f0e0c0b`  
+**Latest code/test commit:** `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79`  
 **Main:** preserved; do not modify without explicit approval.
 
 ## Current baseline
