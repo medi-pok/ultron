@@ -90,19 +90,25 @@ try {
     if (-not (Test-Path -LiteralPath $solution)) { throw "Godot .NET solution was not created: $solution" }
 
     Write-Host "===== Build Godot C# solution ====="
-    & $godot.FullName --headless --editor --path $project --build-solutions --quit --verbose
+    $godotBuildLog = Join-Path $diagnostics "godot-editor-build.log"
+    & $godot.FullName --headless --editor --path $project --build-solutions --quit --verbose 2>&1 |
+        Tee-Object -FilePath $godotBuildLog
     $godotBuildExit = $LASTEXITCODE
     if ($godotBuildExit -ne 0) {
-        $buildLogRoot = Join-Path $env:APPDATA "Godot\\mono\\build_logs"
-        $msbuildLogs = @(Get-ChildItem -Path $buildLogRoot -Filter "msbuild_log.txt" -Recurse -File -ErrorAction SilentlyContinue |
-            Sort-Object LastWriteTime -Descending)
+        $buildLogRoot = Join-Path (Join-Path $env:APPDATA "Godot") "mono\build_logs"
+        $msbuildLogs = @()
+        if (Test-Path -LiteralPath $buildLogRoot) {
+            $msbuildLogs = @(Get-ChildItem -LiteralPath $buildLogRoot -Filter "msbuild_log.txt" -Recurse -File -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTime -Descending)
+        }
         if ($msbuildLogs.Count -gt 0) {
             $diagnosticLog = Join-Path $diagnostics "godot-msbuild-error.log"
             Copy-Item -LiteralPath $msbuildLogs[0].FullName -Destination $diagnosticLog -Force
             Write-Host "===== Captured Godot MSBuild diagnostics: $($msbuildLogs[0].FullName) ====="
-            Get-Content -LiteralPath $diagnosticLog -Tail 250
+            Get-Content -LiteralPath $diagnosticLog -Tail 300
         } else {
-            Write-Warning "Godot failed but no MSBuild diagnostic log was found under $buildLogRoot"
+            Write-Warning "No MSBuild log found under $buildLogRoot. Captured Godot editor output:"
+            Get-Content -LiteralPath $godotBuildLog -Tail 300
         }
         throw "Godot C# solution build failed with exit code $godotBuildExit"
     }
