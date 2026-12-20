@@ -61,8 +61,8 @@ public sealed class ExecutionControl : IDisposable
         TaskCompletionSource? signal = null;
         lock (_sync)
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_stopped)
+            // Emergency stop is idempotent; a concurrent Dispose may win the race.
+            if (_disposed || _stopped)
                 return;
 
             _stopped = true;
@@ -71,7 +71,14 @@ public sealed class ExecutionControl : IDisposable
         }
 
         signal.TrySetResult();
-        _emergencyStop.Cancel();
+        try
+        {
+            _emergencyStop.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Dispose already cancelled the shared token before releasing its resources.
+        }
     }
 
     public async Task WaitUntilResumedAsync(CancellationToken cancellationToken = default)
