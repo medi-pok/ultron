@@ -167,12 +167,37 @@ namespace Ultron.Domain.Tests
         }
 
         [Fact]
+        public async Task AssignRejectsUnknownAgentWithoutChangingTaskOrRecordingAssignment()
+        {
+            var repository = new FakeTaskRepository();
+            var events = new FakeEventJournal();
+            var service = new TaskOrchestrationService(
+                repository,
+                CreateAgentDirectory("agent-a"),
+                new ThrowingExecutor(),
+                events,
+                new FakeClock());
+
+            var submitted = await service.SubmitAsync("Unassigned task", "Unknown agent regression", "operator", CancellationToken.None);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.AssignAsync(submitted.Id, "unknown-agent", CancellationToken.None));
+
+            var stored = await repository.GetAsync(submitted.Id, CancellationToken.None);
+            Assert.NotNull(stored);
+            Assert.Equal(WorkItemStatus.Queued, stored!.Status);
+            Assert.Null(stored.AssignedAgentId);
+            Assert.DoesNotContain(events.Items, item => item.EventType == "task.assigned");
+        }
+
+        [Fact]
         public async Task UnexpectedExecutorExceptionPersistsFailedStateAndEvent()
         {
             var repository = new FakeTaskRepository();
             var events = new FakeEventJournal();
             var service = new TaskOrchestrationService(
                 repository,
+                CreateAgentDirectory("agent-a"),
                 new ThrowingExecutor(),
                 events,
                 new FakeClock());
@@ -200,6 +225,7 @@ namespace Ultron.Domain.Tests
             {
                 var service = new TaskOrchestrationService(
                     repository,
+                    CreateAgentDirectory("agent-a"),
                     new CancellingSuccessfulExecutor(cancellation),
                     events,
                     new FakeClock());
@@ -215,6 +241,13 @@ namespace Ultron.Domain.Tests
                 Assert.Equal(WorkItemStatus.Succeeded, stored!.Status);
                 Assert.Contains(events.Items, item => item.EventType == "task.succeeded");
             }
+        }
+
+        private static IAgentCapabilityDirectory CreateAgentDirectory(string agentId)
+        {
+            return new FakeAgentDirectory(new AgentDescriptor(
+                agentId, "Test agent", AgentRole.Engineer,
+                Array.Empty<string>(), Array.Empty<string>()));
         }
 
         private static CapabilityAuthorizationService CreateAuthorization(
