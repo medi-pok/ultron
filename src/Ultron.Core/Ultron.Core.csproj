@@ -4,4 +4,7 @@
     <RootNamespace>Ultron.Core</RootNamespace>
     <AssemblyName>Ultron.Core</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Ultron.Domain/Ultron.Domain.csproj" />
+  </ItemGroup>
 </Project>
