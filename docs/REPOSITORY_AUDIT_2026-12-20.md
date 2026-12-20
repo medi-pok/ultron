@@ -2,8 +2,8 @@
 
 **Repository:** `medi-pok/ultron`  
 **Audited branch:** `rewrite/unity-6-migration`  
-**Audited head:** `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79`  
-**Inventory:** 67 tracked files (92 Git tree entries including directories).  
+**Code/test baseline:** `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79`; later audit fixes are listed below.  
+**Inventory:** 68 tracked files (92 Git tree entries including directories).  
 **Scope:** line-by-line source/configuration/documentation review of the current branch snapshot.
 
 ## Executive result
@@ -135,10 +135,95 @@ The GitHub repository metadata returned `private: false` during this audit. This
 
 ## Validation evidence
 
-- GitHub Actions Core CI run [50570822728](https://github.com/medi-pok/ultron/actions/runs/50570822728): **53 passed, 0 failed, 0 skipped**, on code/test commit `6a1644e3a5944b9de95f354898225cb4735b3d2b`.
+- GitHub Actions Core CI run [50570972051](https://github.com/medi-pok/ultron/actions/runs/50570972051): **54 passed, 0 failed, 0 skipped**, on code/test commit `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79`.
 - This is a .NET 10 Core/test result only. It does not prove Godot GUI behavior, Windows export, Unity compatibility, local GGUF inference or installer correctness.
-- Current code/test commits `397c0f1` and `ebb134e` have their own CI runs; check those before accepting the two new regression tests.
+- The later source/configuration audit fixes below require fresh CI; do not transfer the 54-test result to those commits.
 
 ## Audit conclusion
 
-The 67-file review found and corrected stale documentation and two Core concurrency/cancellation defects. The repository is **not yet fully verified or release-ready**. The remaining Unity compatibility, HTTP client injection boundary, retry semantics, tool enforcement, persistence/memory, worker transport and Windows/runtime gates remain explicit work items.
+The initial 67-file inventory was corrected after discovering the omitted `docs/DECISIONS/0002-unity-6-migration.md`; the current tree contains 68 tracked files. This content audit reviewed the purpose and implementation of each tracked file. The repository is **not yet fully verified or release-ready**. The remaining Unity compatibility, HTTP client injection boundary, retry semantics, tool enforcement, persistence/memory, worker transport and Windows/runtime gates remain explicit work items.
+
+
+## File-by-file purpose and implementation audit
+
+Verdict key: **OK** = file does what its stated purpose requires; **Partial** = useful implementation exists but its intended scope is not fully met; **Legacy** = valid historical/alternate artifact, not the active path; **Fix applied** = mismatch corrected during this audit.
+
+| File | Intended purpose | Verdict and evidence |
+|---|---|---|
+| `.circleci/config.yml` | Alternate Core, Godot headless and Windows export pipeline | **Partial.** Defines all three jobs and status/artifact gates. Downloads SDK/Godot/templates without pinned hashes; current CircleCI execution is not evidenced by the latest GitHub Actions run. |
+| `.github/workflows/core-ci.yml` | Fast Core regression gate | **OK, narrow scope.** Runs .NET 10 restore/tests on pushes and PRs to `main` and the migration branch; it does not validate the desktop. |
+| `.github/workflows/isometric-world-validation.yml` | Historical Godot/isometric validation | **Legacy.** Push trigger targets the old `feat/isometric-ai-civilization` branch; PR trigger targets `main`. It does not run on ordinary pushes to the active migration branch. |
+| `.github/workflows/ultron-validation.yml` | Godot headless + Windows export validation | **Fix applied.** Its push and PR triggers now include `rewrite/unity-6-migration`; check the new run before relying on it. |
+| `.gitignore` | Exclude build outputs, model weights, data and local workspace | **OK.** Covers .NET/Godot/IDE outputs and sensitive/local model/data directories. |
+| `AGENTS.md` | Contributor operating contract | **Fix applied.** Corrected stale 52-test claim; instructions preserve approval, branch and evidence rules. |
+| `ASSET_ATTRIBUTION.md` | Record asset provenance and license status | **OK.** All listed packs are candidates only; it does not claim they are imported. Verify each license again before bundling. |
+| `Directory.Build.props` | Shared compiler quality settings | **OK.** Nullable, implicit usings, warnings-as-errors and deterministic builds are enabled. |
+| `LICENSE` | Declare project license | **OK.** Standard MIT text is present. |
+| `README.md` | User-facing project overview and honest status | **Fix applied.** Removed a stale branch-head SHA and clarified that the example JSON is not loaded by the current desktop. |
+| `ULTRON.sln` | Visual Studio solution containing project components | **Fix applied.** The llama.cpp adapter project was missing from the solution; it is now included with Debug/Release mappings. |
+| `ci/build-windows.ps1` | Restore, compile, export and smoke-test Windows desktop | **Partial.** Has absolute paths, diagnostics, status file, export checks and an 8-second process smoke test. Downloads are not hash-pinned; the smoke test does not verify interactive GUI rendering or main-scene behavior. |
+| `config/ultron.example.json` | Example runtime settings | **Partial/template only.** It is not read by the current Godot desktop; environment variables and Core defaults are used instead. Several policy fields (notably retries and approval flags) have no executor/tool adapter consuming them. |
+| `data/README.md` | Explain local runtime-data directory | **OK.** Clearly says persistence is not implemented and data is ignored by Git. |
+| `docs/AGENT_COMMAND_CENTER.md` | Specify event/office integration status | **Fix applied.** Implementation description is accurate; stale CI count updated. UI is not subscribed to the versioned publisher. |
+| `docs/AGENT_TEAM.md` | Distinguish project responsibility areas from runtime agents | **OK.** Explicitly separates 12 engineering roles from six runtime role profiles. |
+| `docs/ARCHITECTURE.md` | Describe actual and target architecture | **OK.** Separates Godot implementation, Unity target, process-local events and unimplemented storage/tools/memory. |
+| `docs/AUDIT-2026-12-11.md` | Preserve historical foundation and PR review evidence | **Legacy/history.** Dated snapshots and branch references are retained as historical evidence, not current status. |
+| `docs/DECISIONS/0001-platform-and-runtime.md` | Record original Godot/.NET decision | **Legacy/history.** Remains valid as the original accepted decision and is superseded for future desktop work by ADR 0002. |
+| `docs/DECISIONS/0002-unity-6-migration.md` | Record current Unity migration decision | **OK as a decision record.** Explicitly says implementation and runtime validation are pending. |
+| `docs/ISOMETRIC_WORLD_ART_PLAN.md` | Define office art direction and acceptance checks | **Fix applied.** Corrected the old Godot-primary statement and branch status; visual requirements remain engine-independent. |
+| `docs/KAGGLE_OPERATOR.md` | Specify a future controlled Kaggle adapter | **OK as design-only documentation.** Clearly says no adapter, session or worker is active. |
+| `docs/REPOSITORY_AUDIT_2026-12-20.md` | Record audit evidence and findings | **Being expanded by this pass.** Previous count and validation section were stale; this file now records per-file findings and the newer audit fixes. |
+| `docs/ROADMAP.md` | Track implementation and release gates | **Fix applied.** Corrected 53/54 wording; roadmap distinguishes implemented, tested and planned work. |
+| `docs/ULTRON-UI-QUALITY-GATES.md` | Preserve historical UI iteration notes | **Legacy/history.** Added a banner clarifying that old branch/PR/CI references are not current status. |
+| `docs/UNITY_COMPATIBILITY_AUDIT.md` | Track C# and API blockers for Unity | **Partial/source audit.** Useful inventory, but explicitly provisional; exact Unity compile is still required. HTTP client injection boundary remains open. |
+| `docs/UNITY_MIGRATION_PLAN.md` | Define staged Godot-to-Unity migration | **OK as a plan.** States no Unity project/build/runtime exists and lists concrete gates. |
+| `global.json` | Pin the .NET SDK feature band | **OK.** Pins 10.0.100 with latest-feature roll-forward. |
+| `models/README.md` | Explain model-file storage | **OK.** Correctly states the directory is not a model manager and the adapter does not download weights. |
+| `src/Ultron.Core/AI/IInferenceProvider.cs` | Define provider-neutral inference request/response | **OK.** Contract is small; request token bounds are enforced by the llama.cpp adapter, not by the interface itself. |
+| `src/Ultron.Core/Agents/AgentProfile.cs` | Define agent roles and profile metadata | **Partial.** Six roles and metadata are present. `AllowedToolIds` is not enforced because no production tool runner exists. |
+| `src/Ultron.Core/Events/IUltronEventPublisher.cs` | Abstract event publication | **OK.** Minimal publisher contract; durability is intentionally not promised. |
+| `src/Ultron.Core/Events/InMemoryUltronEventPublisher.cs` | Publish ordered process-local events and isolate subscribers | **OK for its stated scope.** Re-entrant/concurrent publications are queued and subscriber failures are bounded; it is not durable. |
+| `src/Ultron.Core/Events/UltronEvent.cs` | Define versioned lifecycle event envelope | **Partial.** Factory validates required payload presence, but the public positional record constructor can bypass factory validation; semantic status checks could be stricter. |
+| `src/Ultron.Core/Execution/AgentDelegationCoordinator.cs` | Run bounded specialist tasks and Inspector review | **Partial/mostly implemented.** Success/failure/cancellation paths and sibling cancellation are covered. Concurrent duplicate invocation of the same running parent is not explicitly guarded. |
+| `src/Ultron.Core/Execution/AgentSpecialtyCatalog.cs` | Define six role skills and safe system instructions | **OK.** Role catalog matches the six runtime roles; instructions discourage fabricated browsing, edits and tests. |
+| `src/Ultron.Core/Execution/ExecutionControl.cs` | Pause dispatch and latch emergency stop | **OK for current in-process scope.** Pause gates new slot acquisition; stop cancels active work; disposal race regression test passed in the 54-test baseline. |
+| `src/Ultron.Core/Execution/InferenceDirectorTaskPlanner.cs` | Turn a goal into bounded specialist JSON assignments | **Partial.** Validates agent IDs and task limits; it has no tool execution. Director prompt could more explicitly mark the supplied goal text as untrusted input. |
+| `src/Ultron.Core/Execution/InferenceTaskHandler.cs` | Execute a specialist task through the provider | **OK for reasoning-only scope.** Role guard and untrusted-task-data instruction exist; it does not browse or execute tools. |
+| `src/Ultron.Core/Execution/TaskExecutionContracts.cs` | Define handler, context and result contracts | **OK.** Outcomes represent success, wait, approval and failure; no tool capabilities are implied. |
+| `src/Ultron.Core/Execution/TaskExecutionEngine.cs` | Execute assigned work with bounded concurrency and cancellation | **Partial/mostly implemented.** Enforces handler-by-role, pause/stop, capacity and status updates. Retry policy is not implemented; concurrent duplicate execution attempts can cause the later caller to receive an exception. |
+| `src/Ultron.Core/Policies/AutonomyPolicy.cs` | Hold autonomy limits and approval defaults | **Partial/configuration contract.** Delegation and concurrency limits are consumed; retry and external-action approval settings are not yet enforced by absent tool adapters. |
+| `src/Ultron.Core/Services/TaskOrchestrator.cs` | Own in-memory agents/tasks and publish lifecycle changes | **Partial/mostly implemented.** Mutations are serialized and observer failures isolated. It is process-local, has no persistence, and does not validate every profile field. |
+| `src/Ultron.Core/Tasks/TaskStateMachine.cs` | Enforce legal task transitions | **OK for current enum.** Explicit transition table and attempt increment exist; test coverage samples rather than exhaustively enumerates all transitions. |
+| `src/Ultron.Core/Tasks/WorkItem.cs` | Define immutable task record and factory | **OK with a small validation gap.** Title/description are trimmed by factory; creator identity is not validated at this layer. |
+| `src/Ultron.Core/Tasks/WorkItemStatus.cs` | Define task lifecycle states | **OK.** Matches state machine and UI status handling. |
+| `src/Ultron.Core/Ultron.Core.csproj` | Build engine-independent Core | **OK for current .NET 10 baseline.** Not Unity-compatible yet. |
+| `src/Ultron.Desktop/Scenes/IsometricWorld.tscn` | Instantiate procedural 3D office script | **OK.** Minimal scene root attaches the correct script. |
+| `src/Ultron.Desktop/Scenes/Main.tscn` | Instantiate command-center UI script | **OK.** Control root attaches the correct Main script. |
+| `src/Ultron.Desktop/Scripts/IsometricWorld.cs` | Build procedural office and show agent status | **Partial/prototype.** Builds rooms, desks, furniture, plants and six personas; motion is ambient, no navigation/animations/persistent customization. Exported `AccentColor` is currently unused. |
+| `src/Ultron.Desktop/Scripts/Main.cs` | Build command center and connect UI to Core | **Partial/prototype.** Seven pages and controls exist; activity is a ten-entry in-memory feed and reads the legacy callback/snapshots. Endpoint validation was aligned to HTTP-only provider in this audit. It does not load the example JSON configuration. |
+| `src/Ultron.Desktop/Ultron.Desktop.csproj` | Build Godot .NET desktop | **OK for existing Godot baseline.** References Core and llama.cpp adapter; targets .NET 10. |
+| `src/Ultron.Desktop/export_presets.cfg` | Configure Windows x64 export | **OK as configuration.** Windows Desktop preset is x86_64; actual export must still be checked per commit. |
+| `src/Ultron.Desktop/project.godot` | Configure Godot app, entry scene and renderer | **OK.** Main scene and Compatibility renderer are configured. |
+| `src/Ultron.Inference.LlamaCpp/LlamaCppServerProvider.cs` | Send chat completions to local llama.cpp server | **Partial/security gate.** Default client disables redirects and cookies, but the public injected `HttpClient` constructor can bypass redirect/network restrictions. This does not fully enforce the class's loopback-only claim for arbitrary callers. |
+| `src/Ultron.Inference.LlamaCpp/Ultron.Inference.LlamaCpp.csproj` | Build the llama.cpp adapter | **OK for .NET 10.** References Core; not Unity-compatible as-is. |
+| `tests/Ultron.Core.Tests/AgentDelegationCoordinatorTests.cs` | Test delegation, policy limits, failure and sibling cancellation | **Partial coverage.** Includes success, invalid parent, depth/limit, failure and unexpected exception cancellation; not all concurrent/re-entry paths. |
+| `tests/Ultron.Core.Tests/AgentSpecialtyCatalogTests.cs` | Verify role catalog completeness and skills | **OK for catalog invariants.** Does not test actual model behavior. |
+| `tests/Ultron.Core.Tests/DirectorDelegationServiceTests.cs` | Test planning, JSON parsing and end-to-end orchestration | **Partial coverage.** Success, invalid agent, task cap and prose JSON extraction; malformed/empty/cancelled provider paths need more tests. |
+| `tests/Ultron.Core.Tests/ExecutionControlTests.cs` | Test pause, stop, disposal and cancellation | **Partial coverage.** Core stop/pause/race cases included; more stress testing across simultaneous waiters is useful. |
+| `tests/Ultron.Core.Tests/InferenceTaskHandlerTests.cs` | Test specialist inference handler | **Partial coverage.** Currently tests role mismatch only; normal success, provider failure, cancellation and prompt-injection wording lack direct tests. |
+| `tests/Ultron.Core.Tests/LlamaCppServerProviderTests.cs` | Test local HTTP adapter | **Partial coverage.** Request/response, invalid endpoints and server errors are covered; redirect behavior, cancellation, timeout, disposal and error-body truncation lack direct tests. |
+| `tests/Ultron.Core.Tests/TaskExecutionEngineTests.cs` | Test execution engine outcomes and limits | **Partial coverage.** Success, approval, handler error, unassigned task, pre-cancel and zero capacity are covered; concurrent duplicate claims and cancellation while queued need tests. |
+| `tests/Ultron.Core.Tests/TaskOrchestratorTests.cs` | Test in-memory task/agent operations | **Thin coverage.** Three basic tests only; task transition, validation, concurrent mutation and observer behavior are mostly covered in other files or remain gaps. |
+| `tests/Ultron.Core.Tests/TaskStateMachineTests.cs` | Test lifecycle transition rules | **Thin coverage.** Four sample tests; the full transition matrix is not exhaustively tested. |
+| `tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj` | Define test runner and project references | **OK.** References Core and inference adapter; targets .NET 10. |
+| `tests/Ultron.Core.Tests/UltronEventPublisherTests.cs` | Test event ordering, validation and subscriber isolation | **Partial.** Good coverage for serialized mutation and failures; direct public-constructor bypass and invalid semantic status combinations are not covered. |
+| `workspace/README.md` | Explain approved workspace semantics | **OK as policy documentation.** It does not create an OS sandbox or enforce path boundaries; no file-operation adapter exists yet. |
+
+## Additional cross-file findings
+
+1. **HTTP boundary is not fully enforced for injected clients.** `LlamaCppServerProvider` publicly accepts an arbitrary `HttpClient`; a caller can supply a handler that follows redirects. The default-created client is safer, but the class-wide loopback-only guarantee is too broad until injection is restricted to a trusted internal test seam or the redirect boundary is otherwise enforced.
+2. **Example config is not application config.** The desktop currently reads `ULTRON_LLAMACPP_URL` and `ULTRON_LLAMACPP_MODEL` environment variables; it does not deserialize `config/ultron.example.json`. This is now called out in the README.
+3. **Approval/retry policy is ahead of execution infrastructure.** Approval flags and `MaxRetriesPerTask` exist as policy metadata but are not enforced by production tool/retry adapters.
+4. **Event validation is factory-level.** The public record constructor can bypass `UltronEvent.Create`; publishers currently trust supplied event instances.
+5. **The current 54-test result predates the latest Main.cs, solution and workflow changes.** Fresh CI is required before treating those changes as validated.
+6. **Repository visibility remains public** according to the last GitHub repository metadata response (`private: false`), despite the earlier preference to keep ULTRON private. No visibility change was made.
