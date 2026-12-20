@@ -1,0 +1,52 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Ultron.Application.Ports;
+
+namespace Ultron.Application.Security
+{
+    /// <summary>Execution-time capability gate. Unknown agents/tools and unapproved elevated actions are denied.</summary>
+    public sealed class CapabilityAuthorizationService : IToolAuthorizationService
+    {
+        private readonly IAgentCapabilityDirectory _agents;
+        private readonly IToolApprovalLedger _approvals;
+        private readonly IWorkspaceBoundary _workspace;
+
+        public CapabilityAuthorizationService(IAgentCapabilityDirectory agents, IToolApprovalLedger approvals, IWorkspaceBoundary workspace)
+        {
+            _agents = agents ?? throw new ArgumentNullException(nameof(agents));
+            _approvals = approvals ?? throw new ArgumentNullException(nameof(approvals));
+            _workspace = workspace ?? throw new ArgumentNullException(nameof(workspace));
+        }
+
+        public async Task<ToolAuthorizationDecision> AuthorizeAsync(ToolAuthorizationRequest request, CancellationToken cancellationToken)
+        {
+            if (request == null) return ToolAuthorizationDecision.Deny("Missing authorization request.");
+            var agent = await _agents.FindAsync(request.AgentId, cancellationToken).ConfigureAwait(false);
+            if (agent == null) return ToolAuthorizationDecision.Deny("Unknown agent.");
+            if (!agent.AllowedToolIds.Any(id => string.Equals(id, request.ToolId, StringComparison.Ordinal)))
+                return ToolAuthorizationDecision.Deny("Tool is not in this agent's explicit capability allow-list.");
+
+            if (request.RiskLevel == ToolRiskLevel.WorkspaceWrite)
+            {
+                if (string.IsNullOrWhiteSpace(request.TargetPath))
+                    return ToolAuthorizationDecision.Deny("Workspace writes require a target path.");
+                try { _workspace.ResolvePath(request.TargetPath); }
+                catch (Exception ex) { return ToolAuthorizationDecision.Deny("Workspace boundary rejected the target: " + ex.Message); }
+            }
+            else if (request.RiskLevel != ToolRiskLevel.ReadOnly && !string.IsNullOrWhiteSpace(request.TargetPath))
+            {
+                // A path supplied for a non-workspace operation is not implicitly trusted.
+                return ToolAuthorizationDecision.Deny("Target paths are only accepted for workspace-scoped operations.");
+            }
+
+            if (request.RiskLevel == ToolRiskLevel.ReadOnly) return ToolAuthorizationDecision.Allow();
+
+            var approved = await _approvals.IsApprovedAsync(request, cancellationToken).ConfigureAwait(false);
+            return approved
+                ? ToolAuthorizationDecision.Allow()
+                : ToolAuthorizationDecision.ApprovalRequired("This action requires a current, matching human approval.");
+        }
+    }
+}

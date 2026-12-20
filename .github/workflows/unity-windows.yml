@@ -1,0 +1,47 @@
+name: Unity Windows Player
+
+on:
+  push:
+    branches: [ rewrite/unity-6-migration ]
+    paths:
+      - 'Unity/ULTRON.Unity/**'
+      - '.github/workflows/unity-windows.yml'
+  pull_request:
+    branches: [ rewrite/unity-6-migration ]
+    paths:
+      - 'Unity/ULTRON.Unity/**'
+      - '.github/workflows/unity-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-player:
+    runs-on: ubuntu-latest
+    env:
+      UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+      UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+      UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Explain license gate
+        if: ${{ env.UNITY_LICENSE == '' }}
+        run: echo "SKIPPED: configure UNITY_LICENSE (and UNITY_EMAIL/UNITY_PASSWORD if required) to build the Unity player."
+      - name: Build Unity 6.7.1f1 Windows x64 player
+        if: ${{ env.UNITY_LICENSE != '' }}
+        uses: game-ci/unity-builder@v4
+        with:
+          projectPath: Unity/ULTRON.Unity
+          unityVersion: 6000.7.1f1
+          targetPlatform: StandaloneWindows64
+          buildMethod: Ultron.Editor.UltronWindowsBuild.Build
+          customParameters: -quit
+      - name: Upload Windows player
+        if: ${{ env.UNITY_LICENSE != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ultron-unity-windows-x64
+          path: Unity/ULTRON.Unity/Build/Windows/
+          if-no-files-found: error
+          retention-days: 14

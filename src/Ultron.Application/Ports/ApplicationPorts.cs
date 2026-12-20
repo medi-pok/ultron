@@ -7,10 +7,7 @@ using Ultron.Domain.Tasks;
 
 namespace Ultron.Application.Ports
 {
-    public interface IClock
-    {
-        DateTimeOffset UtcNow { get; }
-    }
+    public interface IClock { DateTimeOffset UtcNow { get; } }
 
     public interface ITaskRepository
     {
@@ -29,25 +26,45 @@ namespace Ultron.Application.Ports
         Task<InferenceResult> GenerateAsync(InferenceInput input, CancellationToken cancellationToken);
     }
 
-    /// <summary>
-    /// Central authorization port. Implementations must deny by default and evaluate
-    /// current policy at execution time; agent prompts or plans are never authorization.
-    /// </summary>
     public interface IToolAuthorizationService
     {
-        Task<ToolAuthorizationDecision> AuthorizeAsync(
-            ToolAuthorizationRequest request,
-            CancellationToken cancellationToken);
+        Task<ToolAuthorizationDecision> AuthorizeAsync(ToolAuthorizationRequest request, CancellationToken cancellationToken);
     }
 
-    public enum ToolRiskLevel
+    public interface IAgentCapabilityDirectory
     {
-        ReadOnly,
-        WorkspaceWrite,
-        ExternalNetwork,
-        SoftwareInstallation,
-        Destructive
+        Task<AgentDescriptor?> FindAsync(string agentId, CancellationToken cancellationToken);
     }
+
+    public interface IToolApprovalLedger
+    {
+        Task<bool> IsApprovedAsync(ToolAuthorizationRequest request, CancellationToken cancellationToken);
+    }
+
+    public interface IWorkspaceBoundary
+    {
+        string ResolvePath(string relativePath);
+    }
+
+    public interface IWorkItemExecutor
+    {
+        Task<WorkItemExecutionResult> ExecuteAsync(WorkItem task, CancellationToken cancellationToken);
+    }
+
+    public sealed class WorkItemExecutionResult
+    {
+        public bool Succeeded { get; }
+        public string Summary { get; }
+        public string? FailureReason { get; }
+        public WorkItemExecutionResult(bool succeeded, string summary, string? failureReason = null)
+        {
+            Succeeded = succeeded;
+            Summary = summary ?? string.Empty;
+            FailureReason = failureReason;
+        }
+    }
+
+    public enum ToolRiskLevel { ReadOnly, WorkspaceWrite, ExternalNetwork, SoftwareInstallation, Destructive }
 
     public sealed class ToolAuthorizationRequest
     {
@@ -55,15 +72,11 @@ namespace Ultron.Application.Ports
         public string ToolId { get; }
         public ToolRiskLevel RiskLevel { get; }
         public string? TargetPath { get; }
-
         public ToolAuthorizationRequest(string agentId, string toolId, ToolRiskLevel riskLevel, string? targetPath)
         {
             if (string.IsNullOrWhiteSpace(agentId)) throw new ArgumentException("Agent ID is required.", nameof(agentId));
             if (string.IsNullOrWhiteSpace(toolId)) throw new ArgumentException("Tool ID is required.", nameof(toolId));
-            AgentId = agentId.Trim();
-            ToolId = toolId.Trim();
-            RiskLevel = riskLevel;
-            TargetPath = targetPath;
+            AgentId = agentId.Trim(); ToolId = toolId.Trim(); RiskLevel = riskLevel; TargetPath = targetPath;
         }
     }
 
@@ -72,18 +85,11 @@ namespace Ultron.Application.Ports
         public bool IsAllowed { get; }
         public bool RequiresHumanApproval { get; }
         public string Reason { get; }
-
         public ToolAuthorizationDecision(bool isAllowed, bool requiresHumanApproval, string reason)
-        {
-            IsAllowed = isAllowed;
-            RequiresHumanApproval = requiresHumanApproval;
-            Reason = reason ?? string.Empty;
-        }
-
-        public static ToolAuthorizationDecision Deny(string reason)
-        {
-            return new ToolAuthorizationDecision(false, false, reason);
-        }
+        { IsAllowed = isAllowed; RequiresHumanApproval = requiresHumanApproval; Reason = reason ?? string.Empty; }
+        public static ToolAuthorizationDecision Deny(string reason) => new ToolAuthorizationDecision(false, false, reason);
+        public static ToolAuthorizationDecision ApprovalRequired(string reason) => new ToolAuthorizationDecision(false, true, reason);
+        public static ToolAuthorizationDecision Allow() => new ToolAuthorizationDecision(true, false, "Authorized by current policy.");
     }
 
     public sealed class ApplicationEvent
@@ -93,18 +99,13 @@ namespace Ultron.Application.Ports
         public string EventType { get; }
         public DateTimeOffset OccurredAt { get; }
         public string PayloadJson { get; }
-
         public ApplicationEvent(long sequence, Guid eventId, string eventType, DateTimeOffset occurredAt, string payloadJson)
         {
             if (sequence < 0) throw new ArgumentOutOfRangeException(nameof(sequence));
             if (eventId == Guid.Empty) throw new ArgumentException("Event ID is required.", nameof(eventId));
             if (string.IsNullOrWhiteSpace(eventType)) throw new ArgumentException("Event type is required.", nameof(eventType));
             if (string.IsNullOrWhiteSpace(payloadJson)) throw new ArgumentException("Event payload is required.", nameof(payloadJson));
-            Sequence = sequence;
-            EventId = eventId;
-            EventType = eventType.Trim();
-            OccurredAt = occurredAt;
-            PayloadJson = payloadJson;
+            Sequence = sequence; EventId = eventId; EventType = eventType.Trim(); OccurredAt = occurredAt; PayloadJson = payloadJson;
         }
     }
 
@@ -114,17 +115,13 @@ namespace Ultron.Application.Ports
         public string SystemPrompt { get; }
         public string UserPrompt { get; }
         public int MaxOutputTokens { get; }
-
         public InferenceInput(string agentId, string systemPrompt, string userPrompt, int maxOutputTokens)
         {
             if (string.IsNullOrWhiteSpace(agentId)) throw new ArgumentException("Agent ID is required.", nameof(agentId));
             if (string.IsNullOrWhiteSpace(systemPrompt)) throw new ArgumentException("System prompt is required.", nameof(systemPrompt));
             if (string.IsNullOrWhiteSpace(userPrompt)) throw new ArgumentException("User prompt is required.", nameof(userPrompt));
             if (maxOutputTokens < 1 || maxOutputTokens > 8192) throw new ArgumentOutOfRangeException(nameof(maxOutputTokens));
-            AgentId = agentId;
-            SystemPrompt = systemPrompt;
-            UserPrompt = userPrompt;
-            MaxOutputTokens = maxOutputTokens;
+            AgentId = agentId; SystemPrompt = systemPrompt; UserPrompt = userPrompt; MaxOutputTokens = maxOutputTokens;
         }
     }
 
@@ -132,11 +129,6 @@ namespace Ultron.Application.Ports
     {
         public string Text { get; }
         public string ModelId { get; }
-
-        public InferenceResult(string text, string modelId)
-        {
-            Text = text ?? string.Empty;
-            ModelId = modelId ?? string.Empty;
-        }
+        public InferenceResult(string text, string modelId) { Text = text ?? string.Empty; ModelId = modelId ?? string.Empty; }
     }
 }
