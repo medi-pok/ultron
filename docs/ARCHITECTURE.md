@@ -10,7 +10,7 @@ The current migration branch, `rewrite/unity-6-migration`, is an architecture/co
 
 - **Portable Domain/Application (target):** agent/task models, lifecycle, planning contracts, orchestration, policies and use cases. No Unity or Godot dependencies.
 - **Desktop:** current Godot 4.8 .NET application; future Unity 6.7 UI, rendering, input, navigation and operator controls.
-- **Inference adapter:** current loopback-only llama.cpp HTTP adapter behind `IInferenceProvider`.
+- **Inference adapter:** llama.cpp HTTP adapter behind `IInferenceProvider`. The desktop validates loopback HTTP endpoints; the adapter's default-owned client disables redirects. Its public injected-`HttpClient` constructor is a trusted seam and can weaken that boundary, so do not inject untrusted clients.
 - **Storage adapter (planned):** SQLite persistence, event history, approvals, settings, artifact metadata and memory retrieval.
 - **Tool adapters (planned):** registered capabilities with capability-based allowlists, workspace scope, risk tiers and approval checks.
 - **Host/installer (planned):** Windows packaging, first-run setup, diagnostics and updates.
@@ -27,7 +27,7 @@ The six runtime profiles currently share the configured inference-provider archi
 
 The product target is a 14B total-parameter model library, not a requirement to load 14B parameters simultaneously. Model files and user data remain outside the application install directory and Git.
 
-The example configuration uses conservative starting limits for an 8 GB VRAM GPU: one active model, one concurrent inference request and bounded system/GPU memory. These are configuration targets, not measured performance claims. Benchmark actual model, context/KV cache, RAM, VRAM, CPU/GPU offload and queue depth before changing concurrency.
+The example configuration file documents conservative targets for an 8 GB VRAM GPU: one active model, one concurrent inference request and bounded system/GPU memory. It is a template and is not loaded by the current desktop; actual runtime limits come from `AutonomyPolicy` defaults (currently up to two active tasks). These are not measured performance claims. Benchmark actual model, context/KV cache, RAM, VRAM, CPU/GPU offload and queue depth before changing concurrency.
 
 ## Bounded autonomy and security
 
