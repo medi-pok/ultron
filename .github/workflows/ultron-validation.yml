@@ -75,7 +75,7 @@ jobs:
           set -Eeuo pipefail
           mkdir -p "$HOME/godot"
           curl --fail --show-error --location --retry 3 --retry-all-errors \
-            "https://downloads.godotengine.org/?version=4.8&flavor=mono_linux_x86_64.zip&platform=linux.64" \
+            "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_mono_linux_x86_64.zip" \
             -o "$HOME/godot-mono.zip"
           test -s "$HOME/godot-mono.zip"
           unzip -q "$HOME/godot-mono.zip" -d "$HOME/godot"
