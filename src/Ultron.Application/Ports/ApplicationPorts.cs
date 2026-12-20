@@ -103,7 +103,7 @@ namespace Ultron.Application.Ports
         public string Input { get; }
         public WorkspaceFileArguments? WorkspaceFile { get; }
 
-        public AuthorizedToolInvocation(string agentId, string toolId, ToolRiskLevel riskLevel, string? resolvedTargetPath, string input, WorkspaceFileArguments? workspaceFile = null)
+        internal AuthorizedToolInvocation(string agentId, string toolId, ToolRiskLevel riskLevel, string? resolvedTargetPath, string input, WorkspaceFileArguments? workspaceFile = null)
         {
             AgentId = agentId;
             ToolId = toolId;
