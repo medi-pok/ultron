@@ -10,5 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="../Ultron.Domain/Ultron.Domain.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.0" />
+    <!-- Override Microsoft.Data.Sqlite's legacy 2.1.x native bundle with the maintained 3.x bundle. -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
   </ItemGroup>
 </Project>
