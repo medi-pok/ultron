@@ -208,6 +208,32 @@ namespace Ultron.Domain.Tests
         }
 
         [Fact]
+        public async Task ExecuteRejectsAgentThatWasRemovedAfterAssignment()
+        {
+            var repository = new FakeTaskRepository();
+            var events = new FakeEventJournal();
+            var agentDirectory = new FakeAgentDirectory(new AgentDescriptor(
+                "agent-a", "Test agent", AgentRole.Engineer,
+                Array.Empty<string>(), Array.Empty<string>()));
+            var executor = new TrackingExecutor();
+            var service = new TaskOrchestrationService(
+                repository, agentDirectory, executor, events, new FakeClock());
+
+            var submitted = await service.SubmitAsync("Assigned task", "Agent removal regression", "operator", CancellationToken.None);
+            await service.AssignAsync(submitted.Id, "agent-a", CancellationToken.None);
+            agentDirectory.RemoveAgent();
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.ExecuteAsync(submitted.Id, CancellationToken.None));
+
+            var stored = await repository.GetAsync(submitted.Id, CancellationToken.None);
+            Assert.NotNull(stored);
+            Assert.Equal(WorkItemStatus.Assigned, stored!.Status);
+            Assert.False(executor.WasInvoked);
+            Assert.DoesNotContain(events.Items, item => item.EventType == "task.started");
+        }
+
+        [Fact]
         public async Task UnexpectedExecutorExceptionPersistsFailedStateAndEvent()
         {
             var repository = new FakeTaskRepository();
@@ -281,10 +307,11 @@ namespace Ultron.Domain.Tests
 
         private sealed class FakeAgentDirectory : IAgentCapabilityDirectory
         {
-            private readonly AgentDescriptor _agent;
+            private AgentDescriptor? _agent;
             public FakeAgentDirectory(AgentDescriptor agent) { _agent = agent; }
+            public void RemoveAgent() { _agent = null; }
             public Task<AgentDescriptor?> FindAsync(string agentId, CancellationToken cancellationToken)
-                => Task.FromResult(string.Equals(agentId, _agent.Id, StringComparison.Ordinal) ? _agent : null);
+                => Task.FromResult(_agent != null && string.Equals(agentId, _agent.Id, StringComparison.Ordinal) ? _agent : null);
         }
 
         private sealed class FakeApprovalLedger : IToolApprovalLedger
@@ -347,6 +374,16 @@ namespace Ultron.Domain.Tests
             public Task<WorkItemExecutionResult> ExecuteAsync(WorkItem task, CancellationToken cancellationToken)
             {
                 _cancellation.Cancel();
+                return Task.FromResult(new WorkItemExecutionResult(true, "completed"));
+            }
+        }
+
+        private sealed class TrackingExecutor : IWorkItemExecutor
+        {
+            public bool WasInvoked { get; private set; }
+            public Task<WorkItemExecutionResult> ExecuteAsync(WorkItem task, CancellationToken cancellationToken)
+            {
+                WasInvoked = true;
                 return Task.FromResult(new WorkItemExecutionResult(true, "completed"));
             }
         }
