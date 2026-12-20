@@ -1,129 +1,109 @@
 # ULTRON — Agent Instructions
 
-This file is the shared operating contract for ChatGPT, Claude, Codex and any other AI agent working on ULTRON. Read it before inspecting or changing project files.
+This is the shared operating contract for AI and human contributors. Read it before inspecting or changing project files.
 
 ## 1. Project identity
 
-ULTRON is an offline-first Windows desktop environment for coordinating specialized AI agents inside a living 2D simulation.
+ULTRON is an offline-first Windows desktop command center for coordinating six specialist AI roles. Its long-term target includes local inference, bounded collaboration, durable memory, evidence-backed self-audit and an interactive 3D office.
 
-- Desktop: Godot 4.8 .NET (Mono).
-- Core: C# / .NET 10, independent of Godot and external adapters.
-- Local inference target: llama.cpp with GGUF models.
-- Persistence target: SQLite for tasks, events, approvals and memory.
-- Product target: native Windows x64, with bounded autonomy and an honest operational dashboard.
+- Existing desktop: Godot 4.8 .NET (Mono).
+- Existing Core and llama.cpp adapter: C# / .NET 10.
+- Migration target: Unity 6.7 LTS, Editor 6000.7.x, stable Mono backend.
+- Persistence target: SQLite for tasks, events, approvals and memory; not implemented.
 - The 14B target is the total installed model-library parameter budget, not a promise to load 14B parameters simultaneously.
 
-The repository `medi-pok/ultron` is the source of truth. Do not assume local files, unmerged branches or previous chat output are current until verified.
+The repository `medi-pok/ultron` is the source of truth. Verify live branch, source and checks before relying on prior status notes.
 
 ## 2. Read before acting
 
-At the start of a task:
-
 1. Read this file and `README.md`.
-2. Read the relevant architecture, roadmap, audit and feature documents under `docs/`.
-3. Inspect the actual target branch, current source and tests before proposing or changing code.
-4. Check open pull requests and recent CI/review results when they affect the task.
-5. Record assumptions and distinguish source evidence from plans or previous status notes.
+2. Read relevant architecture, roadmap, audit and feature documents.
+3. Inspect the actual target branch, source and tests.
+4. Check open pull requests and recent CI/review results when relevant.
+5. Record assumptions and distinguish source evidence from plans.
 
-Prefer the smallest complete change. Reuse existing patterns and dependencies. Avoid unnecessary abstractions, frameworks and packages. Preserve validation, security boundaries, accessibility, error handling and backward compatibility. Add focused regression tests for non-trivial behavior.
+Prefer small, complete changes. Preserve validation, safety boundaries, accessibility, error handling and compatibility. Add focused regression tests for non-trivial behavior.
 
 ## 3. Current repository state
 
-Last verified on 2026-12-13:
+Last verified 2026-12-20:
 
-- Active branch: feature/agent-team-kaggle; PR #2 remains open, Ready for Review, and unmerged.
-- Latest Core implementation commit: d58eb34fc9217c01c448f2633eb793193514d4ba; subsequent commits synchronize documentation and do not change Core source.
-- Core event handling includes subscriber isolation, serialized mutations, bounded subscriber/publisher failure diagnostics, event payload validation and a preserved public parameterless TaskOrchestrator constructor.
-- CircleCI core-tests passed for the latest head (job #317).
-- GitHub Actions core-tests failed before runner allocation on the latest head (runner_id 0, no steps). This is not evidence of a C# compile/test failure; the exact GitHub-side cause remains unknown.
-- All eight inline Graphify review threads have been resolved after the fixes and regression tests. A fresh Graphify re-review is pending.
+- Active task branch: `rewrite/unity-6-migration`.
+- Latest verified pre-README source/documentation head: `53bd595217dbae1eecb8bbb9c994050a71dceb5c`.
+- README refresh was committed separately after that head; check the live branch before making further edits.
+- Existing source remains a Godot 4.8 .NET application with .NET 10 Core and llama.cpp adapter.
+- Unity migration is still planning and compatibility-audit work. No Unity project, Unity compilation, player build or runtime is verified.
+- The Core CI run on commit `53bd595217dbae1eecb8bbb9c994050a71dceb5c` passed 52 tests. This validates the .NET 10 Core/test suite only.
+- The second-pass compatibility audit found C# 11/12 syntax and API dependencies that must be ported before Unity Mono can consume the Core.
+- No claim is made here about current PR status or the result of later CI runs; re-check GitHub.
 
-Always re-check live GitHub state before relying on these branch/CI details; they can change after this file is updated.
+## 4. Architecture and product rules
 
-## 4. Architecture rules
-
-- Keep Core independent of Godot, SQLite, llama.cpp and UI types.
+- Keep domain/application logic independent of Godot, UI, SQLite and model-provider types.
 - Put external systems behind narrow interfaces/adapters.
 - Keep model weights and user data outside Git.
-- Do not conflate the six Core runtime role types with the 12 engineering roles.
-- Treat the Core event publisher as process-local and non-durable until persistence and transport are implemented.
-- The desktop world must be a projection of real task/agent events, never the source of truth.
-- Never label decorative movement, mock data, a queued task or a disconnected role as active work.
-- Do not claim local inference works until a real GGUF model has completed an end-to-end test on the target platform.
+- Do not conflate the six runtime specialist roles with the 12 engineering/workforce role definitions.
+- Core events are process-local and non-durable. The desktop currently reads task snapshots and the legacy task-change notification; it is not subscribed to the Core event publisher.
+- The office is a projection of real task state, never the source of truth.
+- Ambient persona motion is decorative. Do not label it task-driven navigation or collaboration.
+- Do not claim local inference works until a real GGUF model completes an end-to-end test on the target platform.
+- The “Luna-level intelligence” goal is a product aspiration, not a capability currently implemented or measured.
 
 ## 5. Branching and Git workflow
 
 - Do not commit directly to `main`.
-- Work on the user-designated feature branch or create a narrowly named task branch from the correct base.
+- Work only on the user-designated branch or a narrowly scoped task branch from the correct base.
 - Inspect branch ancestry and open PRs before writing.
-- Keep changes scoped to the assigned paths.
 - Do not force-push, delete branches, merge PRs, approve PRs, publish releases or change repository settings without explicit approval.
-- Prefer a reviewable pull request. Report the exact branch, commit, changed files and checks.
-- Never overwrite a file without fetching its latest contents and blob SHA first.
+- Fetch a file's latest contents and blob SHA before updating it.
+- Report exact branch, commit, changed files and checks.
 
 ## 6. Safety, privacy and permissions
 
-The user's authorization boundaries are strict:
-
 - Work only inside the explicitly approved ULTRON repository/workspace.
-- No unrestricted access to Windows files or unrelated folders.
 - Do not install software, alter system settings, run destructive commands or access unrelated applications without explicit approval.
-- Do not perform external network actions, launch cloud compute or start Kaggle jobs without explicit approval.
-- No unrestricted shell execution. Tool capabilities must be explicitly allowlisted and path-validated.
-- Do not expose, request, commit or log passwords, API keys, tokens, cookies or private datasets.
-- Use least privilege. Back up user data before any approved migration or destructive change.
-- Keep an auditable record of actor, task, files changed, commands/checks run and outcomes.
-- A stop request halts new dispatch. Report accurately whether running work was actually cancelled; cancellation may be cooperative.
+- Do not launch cloud compute, start Kaggle jobs or make external service changes without explicit approval.
+- No unrestricted shell execution. Future tool capabilities must be explicitly allowlisted and path-validated.
+- Never expose, request, commit or log passwords, API keys, tokens, cookies or private datasets.
+- Use least privilege and back up user data before approved migrations or destructive changes.
+- Keep an auditable record of actor, task, files changed, checks run and outcomes.
+- A stop request halts new dispatch. Report accurately whether running work was actually cancelled.
 
 ## 7. Agent execution truthfulness
 
-A documented role is not a running agent. An agent may be labelled **running** only when a real worker process has accepted a task and provides a current heartbeat/status event.
-
-Use these states consistently:
+A documented role is not a running agent. A worker may be labelled **running** only when a real process has accepted a task and provides a current heartbeat/status event.
 
 - **Planned:** described but not implemented.
 - **Implemented:** source/configuration exists.
 - **Tested:** a named check actually ran and passed.
 - **Blocked:** a specific dependency, defect or approval prevents progress.
-- **Running:** a real worker is executing a task and reporting current evidence.
-- **Unknown/Stale:** no reliable current heartbeat or state is available.
+- **Running:** a real worker is executing and reporting current evidence.
+- **Unknown/Stale:** no reliable current heartbeat/state is available.
 
 Never invent agent activity, tool calls, test results, Kaggle sessions, installer outputs or Windows validation.
 
 ## 8. Testing and reporting
 
-- Read the tests and implementation before editing.
+- Read implementation and tests before editing.
 - Add regression tests for each fixed defect.
-- Run only checks supported by the current environment and report exact commands/results.
-- Separate Core CI, desktop smoke, Windows compilation, interactive GUI testing, installer testing and end-to-end model inference. One does not prove another.
-- Preserve failing check evidence; do not hide or relabel failures.
-- If a check cannot run, say **not run** and explain why.
-- Keep documentation synchronized with actual code, PRs and CI results.
-- Do not mark a roadmap item complete because it is merely designed, committed without tests, or described in chat.
+- Run checks supported by the environment and report exact commands/results.
+- Separate Core CI, Godot headless build, Windows export, interactive GUI testing, installer testing, Unity compilation and real model inference.
+- Preserve failing evidence. If a check cannot run, say **not run** and why.
+- A .NET 10 test pass does not prove Unity compatibility or Windows runtime correctness.
 
 ## 9. Documentation maintenance
 
-When changing the project, update only the relevant Markdown files, but keep these aligned:
+Keep these aligned with source and live CI:
 
-- `README.md`: user-facing overview and verified current status.
-- `docs/ARCHITECTURE.md`: stable component boundaries and implementation facts.
-- `docs/ROADMAP.md`: actionable work with honest statuses.
-- `docs/AUDIT-2026-12-11.md`: dated evidence and current review findings; preserve historical entries.
-- `docs/AGENT_TEAM.md`: role ownership and whether work is only assigned or actually running.
-- `docs/AGENT_COMMAND_CENTER.md`: event contract, UI status and acceptance criteria.
-- `docs/KAGGLE_OPERATOR.md`: integration state, approvals and runtime safeguards.
-- `docs/DECISIONS/`: accepted architectural decisions; do not silently rewrite an accepted decision. Add a new ADR when a decision materially changes.
-
-Keep this file concise enough to be usable as the shared agent entry point. Add evidence links and dates when reporting external CI or review outcomes.
+- `README.md`: user-facing overview and verified status.
+- `docs/ARCHITECTURE.md`: component boundaries and implementation facts.
+- `docs/ROADMAP.md`: actionable work and honest statuses.
+- `docs/AUDIT-2026-12-11.md`: historical audit evidence; preserve dated history.
+- `docs/AGENT_TEAM.md`: role ownership and actual execution status.
+- `docs/AGENT_COMMAND_CENTER.md`: event contract and desktop connection status.
+- `docs/KAGGLE_OPERATOR.md`: integration state and approvals.
+- `docs/DECISIONS/`: accepted decisions; do not silently rewrite them. Add an ADR for material changes.
 
 ## 10. Completion report
 
-At the end of each task, state:
-
-1. What changed (paths and purpose).
-2. Branch and commit/PR.
-3. Checks actually run and their results.
-4. Remaining blockers and unverified behavior.
-5. Any approval needed for the next action.
-
-Do not claim work continues in the background after the session unless a real persistent worker or automation has been configured and verified.
+State what changed, branch/commit, checks actually run, remaining blockers and any approval needed. Do not claim work continues in the background unless a real persistent worker or automation has been configured and verified.
