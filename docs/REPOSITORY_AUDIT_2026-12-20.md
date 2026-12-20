@@ -241,3 +241,40 @@ Verdict key: **OK** = file does what its stated purpose requires; **Partial** = 
 4. **Event validation is factory-level.** The public record constructor can bypass `UltronEvent.Create`; publishers currently trust supplied event instances.
 5. **The current 54-test result predates the latest Main.cs, solution and workflow changes.** Fresh CI is required before treating those changes as validated.
 6. **Repository visibility remains public** according to the last GitHub repository metadata response (`private: false`), despite the earlier preference to keep ULTRON private. No visibility change was made.
+
+
+## Follow-up audit and repair pass — 2026-12-20 10:26 UTC
+
+**Branch:** `rewrite/unity-6-migration`  
+**Latest source change at this note:** `4a72dd205c4017fdc44370fe30e5cadd9a396e7a`  
+**Main:** unchanged.
+
+### Verified repairs
+
+1. **Portable architecture split:** Domain and Application target `netstandard2.1` / C# 9; SQLite dependencies are isolated in Infrastructure. The solution registers Domain, Application, Infrastructure, Core, Desktop, llama.cpp adapter and both test projects.
+2. **Task assignment identity:** `TaskOrchestrationService` now requires a non-optional `IAgentCapabilityDirectory` and rejects unregistered agent IDs before saving an assignment. Regression test `AssignRejectsUnknownAgentWithoutChangingTaskOrRecordingAssignment` verifies the task remains queued and no assignment event is emitted.
+3. **Workspace symlink checks:** `WorkspaceBoundary` already rejects existing reparse-point components. Added regression coverage for directory and file symbolic links. This test is pending CI at the time of this note.
+4. **Unity portable integration:** run [50612997351](https://github.com/medi-pok/ultron/actions/runs/50612997351) passed all seven portable-integration steps. It validated 19 portable tests, built Application, staged Domain/Application assemblies and checked bootstrap imports.
+5. **Task-assignment regression validation:** Core CI run [50613041705](https://github.com/medi-pok/ultron/actions/runs/50613041705) passed **55 Core tests and 19 portable tests**, with zero failures or skips.
+6. **Unity workflow YAML:** run [50613152516](https://github.com/medi-pok/ultron/actions/runs/50613152516) passed the Windows-player workflow's portable tests, assembly build/staging and license-gate steps. The Unity build and artifact-upload steps were **skipped** because the `UNITY_LICENSE` secret was not configured. This is a successful preflight, not a Unity player build.
+
+### CI defects found and lessons retained in AGENTS.md
+
+- The Unity workflow's `run: echo "SKIPPED: ..."` was invalid YAML because the plain scalar contained a colon followed by a space. The first attempted block-scalar edit accidentally wrote literal backslash-`n` characters; the second correction inserted a real newline. The workflow now registers as **Unity Windows Player** and creates a real `windows-player` job.
+- The first agent-assignment CI attempt exposed over-escaped JSON string source. The event payload literal was corrected, then Core CI passed.
+- These failed attempts are retained in Actions history and are not counted as successful checks.
+
+### Remaining findings / release blockers
+
+- `Ultron.Core.Tasks.WorkItem` remains a duplicate compatibility DTO. Transition rules and creation validation delegate to Domain, but a single runtime task representation is not yet achieved.
+- Unity bootstrap only proves portable assemblies are referenced/loaded. It explicitly reports `Runtime composition: NOT YET WIRED`; no real Unity application orchestration is composed.
+- The Unity player build remains unverified because the license-gated step was skipped. No Unity Editor compile, Windows player executable, runtime launch or GUI acceptance is proven.
+- Static symbolic links/reparse points are rejected, but ordinary `File.ReadAllTextAsync` / `File.WriteAllTextAsync` calls still have a time-of-check/time-of-use race. Do not call this boundary race-safe. A handle-based no-follow implementation and adversarial race tests remain necessary.
+- SQLite event journal source exists in Infrastructure, but durable task/event transaction semantics and runtime composition are not proven. A task save followed by a separate event append can still leave partial state if the append fails.
+- The capability authorization service has a central gate and typed file arguments, but no complete production tool adapter/composition route has been verified. Audit every route before enabling execution.
+- Emergency-stop/pause enforcement across every future tool adapter, agent availability semantics and durable approval-ledger behavior remain unproven.
+- README, architecture and roadmap status summaries must be reconciled with the Unity project shell and current CI evidence before this audit is considered closed.
+
+### Current validation state
+
+The newest symlink-test commit `4a72dd205c4017fdc44370fe30e5cadd9a396e7a` has triggered fresh Core CI, Unity Portable Integration and Unity Windows Player workflows. Their outcomes were still pending at the time this section was written. Re-check those runs before treating the symlink regression or the latest source snapshot as tested.
