@@ -26,16 +26,16 @@ Prefer small, complete changes. Preserve validation, safety boundaries, accessib
 
 ## 3. Current repository state
 
-Last verified 2026-12-20, approximately 10:35 UTC:
+Last verified 2026-12-20, approximately 16:55 UTC:
 
 - Active task branch: `rewrite/unity-6-migration`.
-- Latest source/test commit: `33bc5ba843b8e2d32756b20deb2cb00cfd314ce2`. Core CI run `50614004880` passed 55 Core + 25 portable tests. Re-check branch HEAD before each write.
+- Latest verified branch head before this documentation refresh: `ce9ef353d65ebf74724ca8080772802083a8845e`. Core CI run `50641827081` passed 55/55 Core tests (TRX inspected); ULTRON Validation run `50641827130` passed all three jobs. Re-check branch HEAD before each write.
 - Existing desktop source remains Godot 4.8 .NET; Core and llama.cpp adapter remain .NET 10.
 - A Unity project shell exists at `Unity/ULTRON.Unity`. The portable Domain and Application projects target `netstandard2.1` / C# 9, and CI stages their assemblies as Unity plugins. This is not proof of Unity Editor compilation or a working Windows player.
 - GitHub Actions Core CI run `50614004880` passed **55 Core tests and 25 portable Domain/Application/Infrastructure tests**, zero failures and zero skips. A concurrent-assignment regression confirms only one assignment can win for a task within one orchestration-service instance. The new unknown-agent, removed-agent, symbolic-link, invalid-status, successful-summary and null-executor regression tests are included.
 - Unity Portable Integration run `50614004777` passed all seven job steps: 25 portable tests, Application build, assembly staging and bootstrap reference checks.
 - Unity Windows Player workflow YAML defects were corrected. Run `50614004850` passed the portable preflight, assembly build/staging and license-gate steps. The actual Unity player build and upload steps were skipped because `UNITY_LICENSE` was not configured. The latest editor build-path hardening is therefore source-reviewed but not executed in Unity.
-- The separate ULTRON/Godot validation workflow is not used as Unity evidence. Its latest run must be checked independently before making any Godot export/runtime claim.
+- Fresh ULTRON Validation run `50641827130` independently passed the Godot 4.8 headless build and Windows x64 export/startup smoke test. The Windows artifact was 77,002,600 bytes (SHA-256 `e81c8b3bd39af613de82ca20ee96a4a2a4ffa75cb4bd42c8446718734e37feee`). This is Godot evidence, not Unity evidence.
 - The full Unity player build, Unity runtime composition, Windows player launch and GUI acceptance remain unverified. The build-method path change has not been exercised by a Unity Editor build.
 
 ## 4. Architecture and product rules
@@ -102,7 +102,7 @@ Apply these patterns to future work; they are based on changes and checks observ
 12. **Domain enum validation:** validate enum values at Domain construction boundaries. Undefined task statuses should fail immediately rather than creating objects that no state transition can handle.
 13. **Unity build paths:** derive project-relative output paths from `Application.dataPath`/the project root, not the editor process working directory. The source edit is present; the Unity build method itself remains unexecuted until the license gate is satisfied.
 14. **Task concurrency:** serialize assignment and execution per task within a service instance, and re-read authoritative state after acquiring the gate. This prevents same-instance duplicate dispatch; a production repository still needs optimistic concurrency/compare-and-swap across multiple service instances or processes.
-15. **xUnit analyzer compliance:** use `Assert.Single(collection)` rather than `Assert.Equal(1, collection.Count)` for collection cardinality; analyzers are enforced as build errors.
+15. **xUnit analyzer compliance:** use `Assert.Single(collection)` rather than `Assert.Equal(1, collection.Count)` for collection cardinality; analyzers are enforced as build errors.\n16. **Engine-specific CI evidence:** never report a Godot export/startup smoke test as a Unity player build. Verify the workflow file, job names, actual executed steps and uploaded artifact identity before assigning engine/runtime status.
 
 ## 9. Testing and reporting
 
