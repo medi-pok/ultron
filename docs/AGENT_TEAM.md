@@ -28,15 +28,15 @@
 |---|---|---|
 | A01 | Architecture | Godot baseline and Unity migration boundaries documented; compatibility blockers remain. |
 | A02 | Coordination | Roadmap and acceptance gates maintained on `rewrite/unity-6-migration`. |
-| A03 | Core | .NET 10 Core foundation, execution, delegation and process-local events implemented; 54 tests passed in GitHub Actions on code/test commit `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79` (run `50570972051`). |
-| A04 | Desktop | Godot UI/office prototype exists; Unity project not generated. Godot UI reads task snapshots but is not subscribed to the versioned Core event publisher. |
+| A03 | Core | .NET 10 Core foundation plus portable Domain/Application task orchestration. Core CI run `50613216368`: 55 Core tests and 20 portable tests passed. Assignment rejects unknown agent IDs. |
+| A04 | Desktop | Godot UI/office prototype remains the existing desktop. Unity 6.7 project shell and portable assembly staging exist; Editor compile/player build/runtime composition remain unverified. Godot UI is not subscribed to the versioned Core event publisher. |
 | A05 | Inference | Provider-neutral interface and loopback-only llama.cpp adapter source exist; real GGUF inference on Windows is unverified. |
-| A06 | Memory & Data | SQLite and durable memory are planned; no persistence implementation. |
-| A07 | Tools & Integrations | Production tool adapters and capability enforcement are not implemented. Kaggle integration is design only. |
+| A06 | Memory & Data | SQLite event-journal adapter source is isolated in Infrastructure; durable task/event transaction composition, migrations and long-term memory are not verified. |
+| A07 | Tools & Integrations | Typed workspace-file requests, a central authorization gateway, capability allow-list and approval checks exist in portable Application source. Production adapters, full route coverage and race-safe filesystem access remain unverified. Kaggle integration is design only. |
 | A08 | UX & Accessibility | UI quality-gate history exists; real Windows GUI acceptance remains unverified. |
-| A09 | QA | Core regression tests exist; Unity, Windows GUI, packaged app and end-to-end inference tests remain. |
-| A10 | Build & Release | CI workflows and Windows export script exist; latest Godot/Windows package acceptance must be checked per commit. |
-| A11 | Security & Privacy | Loopback inference boundary and autonomy defaults exist; tool/approval enforcement review remains a release gate. |
+| A09 | QA | Core CI run `50613216368` passed 55 Core + 20 portable tests. Unity portable CI passed; Unity player build, Windows GUI and end-to-end inference tests remain. |
+| A10 | Build & Release | Core, portable Unity and Unity Windows preflight workflows pass. The Unity build step is license-gated and was skipped; Godot/Windows package acceptance must be checked per commit. |
+| A11 | Security & Privacy | Capability/approval gateway and static symlink rejection have regression coverage. OS-level TOCTOU hardening, complete adapter-path review and durable approval enforcement remain release gates. |
 | A12 | Documentation | README and migration/status documents refreshed; continue reconciling remaining historical documents. |
 
 ## Runtime roles are separate
