@@ -302,3 +302,27 @@ Unity Windows Player preflight run [50613637239](https://github.com/medi-pok/ult
 ### Audit status
 
 The targeted assignment, task-contract, static symlink and workflow-YAML defects above are repaired and covered by passing CI. The broader audit remains open. In particular, Core's duplicate compatibility `WorkItem`, task/event atomicity, handle-based filesystem no-follow protection, production tool adapter coverage, stop/pause enforcement, Unity runtime composition, actual Unity Editor/player build and Windows GUI acceptance remain unresolved gates. `main` remains untouched.
+
+
+## Follow-up audit and repair pass 3 — 2026-12-20 10:35 UTC
+
+**Latest verified source/test commit:** `33bc5ba843b8e2d32756b20deb2cb00cfd314ce2`.
+
+### Concurrency defect repaired
+
+- Audit found that concurrent assignment/execution calls could read the same task snapshot and race to save/dispatch.
+- `TaskOrchestrationService` now uses per-task asynchronous gates for assignment and execution, and re-reads task state after acquiring the gate.
+- Regression test `ConcurrentAssignmentsCannotBothWinForOneTask` uses a controlled two-reader barrier to force the race and verifies exactly one assignment wins and exactly one assignment event is recorded.
+- This is an in-process, per-service-instance guard. A production task repository must still enforce optimistic concurrency/compare-and-swap across multiple service instances or processes. The gate dictionary also retains one semaphore per task for the service lifetime.
+
+### Latest passing validation
+
+Core CI run [50614004880](https://github.com/medi-pok/ultron/actions/runs/50614004880) passed **55 Core tests and 25 portable tests**, zero failures and zero skips. Unity Portable Integration run [50614004777](https://github.com/medi-pok/ultron/actions/runs/50614004777) passed all seven steps. Unity Windows Player preflight run [50614004850](https://github.com/medi-pok/ultron/actions/runs/50614004850) passed its portable tests/build/staging and license-gate steps; actual Unity player build/upload were skipped because `UNITY_LICENSE` was not configured.
+
+The first concurrency-test CI attempt was rejected by xUnit analyzer rule xUnit2013 because it used `Assert.Equal(1, collection.Count)`. The test was corrected to use `Assert.Single`, and the subsequent run passed. The failed run remains in history and is not counted as a pass.
+
+### Remaining concurrency and transaction caveats
+
+- Per-task gates coordinate calls through one `TaskOrchestrationService` instance only. Multiple service instances/processes require repository-level optimistic concurrency or transactional compare-and-swap.
+- Task persistence and event append are separate interface calls. Failure between them can still create task/event divergence; transactional outbox/unit-of-work support is required before durable production use.
+- The filesystem adapter still uses path-based `File.ReadAllTextAsync` / `File.WriteAllTextAsync`; static symlink checks do not eliminate TOCTOU races.
