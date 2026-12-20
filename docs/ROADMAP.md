@@ -3,7 +3,7 @@
 Status key: **Implemented** means source exists; **Tested** means a named check actually passed; **Planned** means not implemented; **Blocked** means a specific dependency or gate remains.
 
 **Current branch:** `rewrite/unity-6-migration`  
-**Last verified source head:** `53bd595217dbae1eecb8bbb9c994050a71dceb5c`  
+**Current branch head at this status update:** `8d4d662cecca909a1c7bcdfaa581816d5f0e0c0b`  
 **Main:** preserved; do not modify without explicit approval.
 
 ## Current baseline
@@ -19,9 +19,9 @@ Status key: **Implemented** means source exists; **Tested** means a named check 
 - [x] Process-local event envelope/publisher, lifecycle publication and bounded failure diagnostics.
 - [x] Godot command-center pages and procedural office blockout.
 - [x] Task/agent status cards and office indicators reflect the current in-memory orchestrator snapshot.
-- [x] Core regression suite: 52 tests passed in GitHub Actions on commit `53bd595217dbae1eecb8bbb9c994050a71dceb5c`.
+- [x] Core regression suite: 53 tests passed in GitHub Actions on code/test commit `6a1644e3a5944b9de95f354898225cb4735b3d2b` (run [50570822728](https://github.com/medi-pok/ultron/actions/runs/50570822728)).
 
-The 52-test result covers the .NET 10 Core/test project only. It does not prove Godot GUI behavior, Windows export, real GGUF inference or Unity compatibility.
+The 53-test result covers the .NET 10 Core/test project only. It does not prove Godot GUI behavior, Windows export, real GGUF inference or Unity compatibility.
 
 ## Current migration: Godot foundation → Unity 6.7
 
