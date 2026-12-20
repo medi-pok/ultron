@@ -420,3 +420,14 @@ The branch has credible .NET Core test and Godot Windows export evidence, but is
 ### Scope limitation and next audit work
 
 This pass inventoried the complete Git tree and reviewed the critical security, orchestration, persistence, inference and Unity integration paths. It is not yet a claim that every line in all 136 paths has received manual line-by-line review. Continue with the remaining Core/UI, build scripts, all tests, workflow YAML, dependency/license inventory and every open PR diff before calling the full audit complete. No source-code repair was made in this pass; changes to repository visibility or branch protection were deliberately not attempted.
+
+
+### Open pull-request reconciliation findings
+
+The open PR inventory contains #1, #4, #5, #6 and #7. Their changed-file lists show substantial overlap:
+- PR #1 and PR #4 both touch the Core execution engine, delegation, execution control, task orchestrator, inference provider and related tests.
+- PR #4, #5, #6 and #7 overlap on CI/build scripts and workflow configuration.
+- PR #5 and #7 both modify the desktop UI and validation workflows.
+- PR #7 adds a large isometric-world/asset track while PR #4 carries the bounded execution integration.
+
+PR #1 currently reports `mergeable: false`; PR #4, #5, #6 and #7 report mergeable at the time inspected. These are GitHub mergeability snapshots, not a code review or passing-check result. Do not merge or close any PR as part of this audit. Before promotion, choose one authoritative integration path, identify superseded PRs, compare their complete patches against the migration branch, and resolve duplicated/conflicting workflow and Core changes deliberately.
