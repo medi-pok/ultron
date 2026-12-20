@@ -82,8 +82,10 @@ namespace Ultron.Application.Orchestration
                     running.AssignedAgentId, WorkItemStatus.Failed, running.Attempt, null,
                     string.IsNullOrWhiteSpace(result.FailureReason) ? "Executor reported failure." : result.FailureReason,
                     running.ParentTaskId, running.DelegationDepth);
-            await _tasks.SaveAsync(final, cancellationToken).ConfigureAwait(false);
-            await RecordAsync(final.Status == WorkItemStatus.Succeeded ? "task.succeeded" : "task.failed", final, cancellationToken).ConfigureAwait(false);
+            // Once the executor has returned, the outcome is authoritative. Do not let a late
+            // caller cancellation strand the persisted task in Running.
+            await _tasks.SaveAsync(final, CancellationToken.None).ConfigureAwait(false);
+            await RecordAsync(final.Status == WorkItemStatus.Succeeded ? "task.succeeded" : "task.failed", final, CancellationToken.None).ConfigureAwait(false);
             return final;
         }
 
