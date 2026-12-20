@@ -78,7 +78,7 @@ A role profile is not a worker process. Never label a role as independently runn
 
 ## Review status
 
-The earlier PR #2 findings about subscriber isolation, mutation failure after commit, event ordering and event payload validation were addressed in the current Core source and have regression coverage. The latest recorded Core CI run on commit `53bd595217dbae1eecb8bbb9c994050a71dceb5c` passed 52 tests. This does not validate Unity, desktop runtime or persistent event delivery.
+The earlier PR #2 findings about subscriber isolation, mutation failure after commit, event ordering and event payload validation were addressed in the current Core source and have regression coverage. GitHub Actions Core CI run [50570822728](https://github.com/medi-pok/ultron/actions/runs/50570822728) passed 53 tests on commit `6a1644e3a5944b9de95f354898225cb4735b3d2b`. This does not validate Unity, desktop runtime or persistent event delivery.
 
 ## Delivery milestones
 
