@@ -23,7 +23,7 @@ namespace Ultron.Application.Security
         {
             cancellationToken.ThrowIfCancellationRequested();
             var fullPath = _boundary.ResolvePath(relativePath);
-            return await File.ReadAllTextAsync(fullPath).ConfigureAwait(false);
+            return await File.ReadAllTextAsync(fullPath, cancellationToken).ConfigureAwait(false);
         }
 
         public async Task WriteTextAsync(string relativePath, string contents, CancellationToken cancellationToken)
@@ -38,7 +38,7 @@ namespace Ultron.Application.Security
 
             // Re-resolve after directory creation so newly introduced links are rejected.
             fullPath = _boundary.ResolvePath(relativePath);
-            await File.WriteAllTextAsync(fullPath, contents).ConfigureAwait(false);
+            await File.WriteAllTextAsync(fullPath, contents, cancellationToken).ConfigureAwait(false);
         }
     }
 }
