@@ -79,6 +79,16 @@ try {
     dotnet restore (Join-Path $project "Ultron.Desktop.csproj") --verbosity minimal
     if ($LASTEXITCODE -ne 0) { throw "Desktop restore failed with exit code $LASTEXITCODE" }
 
+    Write-Host "===== Create explicit .NET solution for Godot export ====="
+    $solution = Join-Path $project "Ultron.Desktop.sln"
+    if (-not (Test-Path -LiteralPath $solution)) {
+        dotnet new sln --name "Ultron.Desktop" --format sln --output $project --no-restore
+        if ($LASTEXITCODE -ne 0) { throw "Creating the Godot .NET solution failed with exit code $LASTEXITCODE" }
+    }
+    dotnet sln $solution add (Join-Path $project "Ultron.Desktop.csproj")
+    if ($LASTEXITCODE -ne 0) { throw "Adding the desktop project to its solution failed with exit code $LASTEXITCODE" }
+    if (-not (Test-Path -LiteralPath $solution)) { throw "Godot .NET solution was not created: $solution" }
+
     Write-Host "===== Build Godot C# solution ====="
     & $godot.FullName --headless --editor --path $project --build-solutions --quit --verbose
     $godotBuildExit = $LASTEXITCODE
