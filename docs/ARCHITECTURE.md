@@ -4,11 +4,13 @@
 
 ULTRON is an offline-first Windows desktop command center for six specialist AI roles. Its long-term target is a truthful operational interface, local inference, bounded collaboration, durable memory and a 3D office. The orchestration layer—not the simulation or language model—is the source of truth.
 
-The current migration branch, `rewrite/unity-6-migration`, is an architecture/compatibility effort. The committed desktop is still Godot 4.8 .NET; Unity 6.7 has not yet been implemented or compiled.
+The current migration branch, `rewrite/unity-6-migration`, contains a Unity 6.7 project shell pinned to Editor `6000.7.1f1` and portable Domain/Application assemblies. The committed production desktop remains Godot 4.8 .NET. Unity Editor compilation, player build and runtime composition are not yet verified.
 
 ## Architectural boundaries
 
-- **Portable Domain/Application (target):** agent/task models, lifecycle, planning contracts, orchestration, policies and use cases. No Unity or Godot dependencies.
+- **Portable Domain:** agent/task models and lifecycle rules, targeting `netstandard2.1` / C# 9 with no Unity or Godot dependency.
+- **Portable Application:** orchestration, authorization and use-case contracts, targeting `netstandard2.1` / C# 9 and referencing Domain.
+- **Infrastructure:** SQLite event-journal adapter and provider packages, separated from Domain/Application. Runtime composition and atomic task/event persistence are not verified.
 - **Desktop:** current Godot 4.8 .NET application; future Unity 6.7 UI, rendering, input, navigation and operator controls.
 - **Inference adapter:** llama.cpp HTTP adapter behind `IInferenceProvider`. The desktop validates loopback HTTP endpoints; the adapter's default-owned client disables redirects. Its public injected-`HttpClient` constructor is a trusted seam and can weaken that boundary, so do not inject untrusted clients.
 - **Storage adapter (planned):** SQLite persistence, event history, approvals, settings, artifact metadata and memory retrieval.
@@ -88,13 +90,13 @@ It should be evaluated through task completion, provenance/groundedness, tool-po
 - Version-1 process-local event publisher.
 - Godot command-center UI and procedural isometric office prototype.
 
-**Test evidence:** GitHub Actions Core CI run [50570972051](https://github.com/medi-pok/ultron/actions/runs/50570972051) passed 54 tests on commit `ebb134eab0558f78c0ca9b1e74ca2f644a9a4e79`. This is a .NET 10 Core/test result only.
+**Test evidence:** GitHub Actions Core CI run [50613216368](https://github.com/medi-pok/ultron/actions/runs/50613216368) passed 55 Core tests and 20 portable Domain/Application/Infrastructure tests, with zero failures or skips. Unity Portable Integration run [50613216444](https://github.com/medi-pok/ultron/actions/runs/50613216444) passed assembly build/staging and bootstrap-reference checks. Unity Windows Player preflight [50613216372](https://github.com/medi-pok/ultron/actions/runs/50613216372) passed, but the license-gated player build and upload were skipped because `UNITY_LICENSE` was not configured.
 
 **Not implemented or not verified:** Unity project/compile/player, SQLite, durable memory, tool execution, independent workers, cross-process events, task-driven persona navigation, real GGUF inference on Windows, Windows GUI acceptance, installer/uninstaller.
 
 ## Unity migration constraints
 
-Both current runtime libraries still target `net10.0`. The migration audit records C# 11/12 syntax and API dependencies that are not part of the conservative Unity 6.7 C# 9 / .NET Standard 2.1 surface. Do not import the existing .NET 10 assemblies into Unity. Port Domain/Application deliberately, retain regression coverage, and prove compilation inside the exact pinned Unity Mono editor before implementing the Unity interface.
+Core and the llama.cpp adapter still target `net10.0`; do not import those assemblies into Unity. Domain and Application have been ported to `netstandard2.1` / C# 9 and are staged by CI, but a real compile inside the exact pinned Unity Mono editor remains mandatory before treating compatibility as closed.
 
 See [UNITY_MIGRATION_PLAN.md](UNITY_MIGRATION_PLAN.md) and [UNITY_COMPATIBILITY_AUDIT.md](UNITY_COMPATIBILITY_AUDIT.md).
 
@@ -109,3 +111,13 @@ Run Core tests:
 ```powershell
 dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
 ```
+
+
+## Migration follow-up — 2026-12-20
+
+- Domain/Application/Infrastructure are registered in the solution with dependency direction Domain → Application → Infrastructure; Core references Domain for compatibility delegation.
+- Core's legacy `WorkItem` record remains a compatibility DTO. Domain is the authoritative task policy/model target, but the duplicate representation has not yet been removed.
+- Task assignment now requires a mandatory agent-directory lookup and rejects unknown IDs. The regression test is included in the 20-test portable suite.
+- Typed workspace file arguments and a central authorization gateway are present. Static symlink/reparse-point rejection has regression coverage. Handle-based no-follow file operations are not implemented, so TOCTOU resistance is not claimed.
+- Unity bootstrap loads/references portable types but explicitly reports runtime composition as not wired.
+- The Unity Windows workflow now parses and runs its portable preflight. The actual player build is skipped until the repository has a valid `UNITY_LICENSE` secret.
