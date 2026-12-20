@@ -87,7 +87,8 @@ public sealed class LlamaCppServerProviderTests
                 "researcher", "System", "User")));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, exception.StatusCode);
-        Assert.Contains("model is not loaded", exception.Message);
+        Assert.DoesNotContain("model is not loaded", exception.Message);
+        Assert.Contains("503", exception.Message);
     }
 
     [Fact]
