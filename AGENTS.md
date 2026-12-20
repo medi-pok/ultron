@@ -26,15 +26,15 @@ Prefer small, complete changes. Preserve validation, safety boundaries, accessib
 
 ## 3. Current repository state
 
-Last verified 2026-12-20, approximately 10:21 UTC:
+Last verified 2026-12-20, approximately 10:27 UTC:
 
 - Active task branch: `rewrite/unity-6-migration`.
-- Verified branch HEAD at 10:25 UTC: `b0a4080d13a57ae14a57923adf746874d676fa30`; re-check before each write.
+- Latest source/test commit: `4a72dd205c4017fdc44370fe30e5cadd9a396e7a`; latest documentation commit: `f75b57730a86f4824fb2bfbb4a271286d14c7cc9`. Re-check branch HEAD before each write.
 - Existing desktop source remains Godot 4.8 .NET; Core and llama.cpp adapter remain .NET 10.
 - A Unity project shell exists at `Unity/ULTRON.Unity`. The portable Domain and Application projects target `netstandard2.1` / C# 9, and CI stages their assemblies as Unity plugins. This is not proof of Unity Editor compilation or a working Windows player.
-- GitHub Actions Core CI run `50612385619` passed. The previous recorded repair wave reported 18 portable tests and 55 Core tests passing; verify exact current test totals from the latest run before quoting them.
-- Unity Portable Integration run `50612385696` passed all seven job steps: portable tests, Application build, assembly staging and bootstrap reference checks.
-- Unity Windows Player workflow was invalid YAML because a `run: echo ...` plain scalar contained a colon (`SKIPPED:`), and the attempted block-scalar repair initially inserted literal `\\n` text rather than a real newline. Both defects were corrected. The workflow is now registered with its declared name and run `50613152516` has a `windows-player` job queued; no player build result is available yet.
+- GitHub Actions Core CI run `50613216368` passed **55 Core tests and 20 portable Domain/Application/Infrastructure tests**, zero failures and zero skips. The new unknown-agent and symbolic-link regression tests are included.
+- Unity Portable Integration run `50613216444` passed all seven job steps: 20 portable tests, Application build, assembly staging and bootstrap reference checks.
+- Unity Windows Player workflow YAML defects were corrected. Runs `50613152516` and `50613216372` passed the portable preflight and license-gate steps. The actual Unity player build and upload steps were skipped because `UNITY_LICENSE` was not configured; no Unity player build result is available.
 - ULTRON Validation run `50612385644` was still in progress at the last check. Re-check before reporting.
 - The full Unity player build, Unity runtime composition, Windows player launch and GUI acceptance remain unverified.
 
