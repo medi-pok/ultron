@@ -91,10 +91,24 @@ try {
 
     Write-Host "===== Build Godot C# solution ====="
     $godotBuildLog = Join-Path $diagnostics "godot-editor-build.log"
-    & $godot.FullName --headless --editor --path $project --build-solutions --quit --verbose 2>&1 |
-        Tee-Object -FilePath $godotBuildLog
-    $godotBuildExit = $LASTEXITCODE
-    if ($godotBuildExit -ne 0) {
+    $godotStdout = Join-Path $diagnostics "godot-editor-stdout.log"
+    $godotStderr = Join-Path $diagnostics "godot-editor-stderr.log"
+    if (Test-Path -LiteralPath $godotStdout) { Remove-Item -LiteralPath $godotStdout -Force }
+    if (Test-Path -LiteralPath $godotStderr) { Remove-Item -LiteralPath $godotStderr -Force }
+
+    # Start-Process keeps native stderr out of PowerShell's terminating error pipeline.
+    # With ErrorActionPreference=Stop, direct stderr redirection can abort before diagnostics are saved.
+    $godotArguments = @("--headless", "--editor", "--path", $project, "--build-solutions", "--quit", "--verbose")
+    $godotProcess = Start-Process -FilePath $godot.FullName -ArgumentList $godotArguments -WorkingDirectory $workspace -NoNewWindow -PassThru -Wait -RedirectStandardOutput $godotStdout -RedirectStandardError $godotStderr
+    $godotBuildExit = $godotProcess.ExitCode
+    $godotBuildOutput = @()
+    if (Test-Path -LiteralPath $godotStdout) { $godotBuildOutput += Get-Content -LiteralPath $godotStdout }
+    if (Test-Path -LiteralPath $godotStderr) { $godotBuildOutput += Get-Content -LiteralPath $godotStderr }
+    $godotBuildOutput | Set-Content -LiteralPath $godotBuildLog
+
+    $assemblyLoadFailed = ($godotBuildOutput -match "\.NET: Failed to load project assembly").Count -gt 0
+    $reportedBuildError = ($godotBuildOutput -match "ERROR:|error [A-Z]+[0-9]+:|Build FAILED").Count -gt 0
+    if ($godotBuildExit -ne 0 -or $assemblyLoadFailed -or $reportedBuildError) {
         $buildLogRoot = Join-Path (Join-Path $env:APPDATA "Godot") "mono\build_logs"
         $msbuildLogs = @()
         if (Test-Path -LiteralPath $buildLogRoot) {
@@ -105,12 +119,12 @@ try {
             $diagnosticLog = Join-Path $diagnostics "godot-msbuild-error.log"
             Copy-Item -LiteralPath $msbuildLogs[0].FullName -Destination $diagnosticLog -Force
             Write-Host "===== Captured Godot MSBuild diagnostics: $($msbuildLogs[0].FullName) ====="
-            Get-Content -LiteralPath $diagnosticLog -Tail 300
+            Get-Content -LiteralPath $diagnosticLog -Tail 500
         } else {
             Write-Warning "No MSBuild log found under $buildLogRoot. Captured Godot editor output:"
-            Get-Content -LiteralPath $godotBuildLog -Tail 300
+            Get-Content -LiteralPath $godotBuildLog -Tail 500
         }
-        throw "Godot C# solution build failed with exit code $godotBuildExit"
+        throw "Godot C# solution build failed (exit=$godotBuildExit, assemblyLoadFailed=$assemblyLoadFailed, reportedBuildError=$reportedBuildError)."
     }
 
     Write-Host "===== Build Windows desktop project ====="
