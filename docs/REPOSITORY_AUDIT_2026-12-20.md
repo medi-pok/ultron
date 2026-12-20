@@ -365,7 +365,7 @@ No speculative source patch was made in this pass. The findings require a coordi
 The repository is not release-ready. The two latest CI checks do not close these architecture/security gates.
 
 
-## Follow-up verification pass 5 — 2026-12-20 16:5x UTC
+## Follow-up verification pass 5 — 2026-12-20 16:55 UTC
 
 **Verified branch head before this documentation update:** `ce9ef353d65ebf74724ca8080772802083a8845e`.  
 **Main:** remains at `6aa4cc064b8b2f335c1c4ea459295c5b1f297632`; not modified.
