@@ -22,7 +22,7 @@ The application retains Overview, World, Agents, Tasks, Models, Activity and Set
 
 ## 2. Unity version and runtime decision
 
-Use **Unity 6.7 LTS (Editor 6000.6.x)** as the initial editor baseline. Unity announced 6.7 LTS on 2026-12-09 with two years of regular bug-fix and critical platform updates. Pin an exact editor patch in the project once the Unity project is generated; do not float CI to an unspecified editor.
+Use **Unity 6.7 LTS (Editor 6000.7.x)** as the initial editor baseline. Unity announced 6.7 LTS on 2026-12-09 with two years of regular bug-fix and critical platform updates. Pin an exact editor patch in the project once the Unity project is generated; do not float CI to an unspecified editor.
 
 For the first production-capable Windows build, use Unity's stable **Mono** backend. Unity documents CoreCLR as experimental in this Unity 6 generation and explicitly not suitable for production. Do not enable it merely to make existing .NET 10 code compile.
 
