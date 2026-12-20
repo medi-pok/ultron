@@ -106,9 +106,11 @@ try {
     if (Test-Path -LiteralPath $godotStderr) { $godotBuildOutput += Get-Content -LiteralPath $godotStderr }
     $godotBuildOutput | Set-Content -LiteralPath $godotBuildLog
 
-    $assemblyLoadFailed = ($godotBuildOutput -match "\.NET: Failed to load project assembly").Count -gt 0
-    $reportedBuildError = ($godotBuildOutput -match "ERROR:|error [A-Z]+[0-9]+:|Build FAILED").Count -gt 0
-    if ($godotBuildExit -ne 0 -or $assemblyLoadFailed -or $reportedBuildError) {
+    # On a clean checkout, the project DLL does not exist when Godot first initializes.
+    # Its initial "Failed to load project assembly" message is therefore expected.
+    # The editor builds the C# solution afterward; verify that output in a separate pass.
+    $reportedBuildError = ($godotBuildOutput -match "error [A-Z]+[0-9]+:|Build FAILED").Count -gt 0
+    if ($godotBuildExit -ne 0 -or $reportedBuildError) {
         $buildLogRoot = Join-Path (Join-Path $env:APPDATA "Godot") "mono\build_logs"
         $msbuildLogs = @()
         if (Test-Path -LiteralPath $buildLogRoot) {
@@ -124,8 +126,41 @@ try {
             Write-Warning "No MSBuild log found under $buildLogRoot. Captured Godot editor output:"
             Get-Content -LiteralPath $godotBuildLog -Tail 500
         }
-        throw "Godot C# solution build failed (exit=$godotBuildExit, assemblyLoadFailed=$assemblyLoadFailed, reportedBuildError=$reportedBuildError)."
+        throw "Godot C# solution build failed (exit=$godotBuildExit, reportedBuildError=$reportedBuildError)."
     }
+
+    Write-Host "===== Verify generated Godot assemblies ====="
+    $assemblyDirectory = Join-Path $project ".godot\mono\temp\bin\Debug"
+    $projectAssembly = Join-Path $assemblyDirectory "Ultron.Desktop.dll"
+    $coreAssembly = Join-Path $assemblyDirectory "Ultron.Core.dll"
+    $inferenceAssembly = Join-Path $assemblyDirectory "Ultron.Inference.LlamaCpp.dll"
+    foreach ($assembly in @($projectAssembly, $coreAssembly, $inferenceAssembly)) {
+        if (-not (Test-Path -LiteralPath $assembly)) {
+            throw "Expected managed assembly was not generated: $assembly"
+        }
+        if ((Get-Item -LiteralPath $assembly).Length -lt 4096) {
+            throw "Managed assembly is unexpectedly small: $assembly"
+        }
+    }
+
+    Write-Host "===== Verify Godot can load the built project assembly ====="
+    $loadStdout = Join-Path $diagnostics "godot-assembly-load-stdout.log"
+    $loadStderr = Join-Path $diagnostics "godot-assembly-load-stderr.log"
+    $loadLog = Join-Path $diagnostics "godot-assembly-load.log"
+    $loadArguments = @("--headless", "--editor", "--path", $project, "--quit", "--verbose")
+    $loadProcess = Start-Process -FilePath $godot.FullName -ArgumentList $loadArguments -WorkingDirectory $workspace -NoNewWindow -PassThru -Wait -RedirectStandardOutput $loadStdout -RedirectStandardError $loadStderr
+    $loadOutput = @()
+    if (Test-Path -LiteralPath $loadStdout) { $loadOutput += Get-Content -LiteralPath $loadStdout }
+    if (Test-Path -LiteralPath $loadStderr) { $loadOutput += Get-Content -LiteralPath $loadStderr }
+    $loadOutput | Set-Content -LiteralPath $loadLog
+    $assemblyLoadFailed = ($loadOutput -match "\.NET: Failed to load project assembly").Count -gt 0
+    $runtimeLoadFailed = ($loadOutput -match "\.NET: Failed to initialize|Failed to load compatible .NET runtime|ERROR:").Count -gt 0
+    if ($loadProcess.ExitCode -ne 0 -or $assemblyLoadFailed -or $runtimeLoadFailed) {
+        Get-Content -LiteralPath $loadLog -Tail 300
+        throw "Godot failed the post-build assembly-load check (exit=$($loadProcess.ExitCode), assemblyLoadFailed=$assemblyLoadFailed, runtimeLoadFailed=$runtimeLoadFailed)."
+    }
+
+    Write-Host "Godot loaded the generated project assembly successfully."
 
     Write-Host "===== Build Windows desktop project ====="
     dotnet build (Join-Path $project "Ultron.Desktop.csproj") --configuration Release --no-restore --verbosity minimal
