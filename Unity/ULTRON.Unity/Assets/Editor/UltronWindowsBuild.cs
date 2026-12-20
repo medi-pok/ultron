@@ -13,14 +13,15 @@ namespace Ultron.Editor
         public static void Build()
         {
             const string scenePath = "Assets/Scenes/Bootstrap.unity";
-            Directory.CreateDirectory("Assets/Scenes");
+            var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            Directory.CreateDirectory(Path.Combine(projectRoot, "Assets", "Scenes"));
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var root = new GameObject("ULTRON Runtime");
             root.AddComponent<UltronBootstrap>();
             if (!EditorSceneManager.SaveScene(scene, scenePath))
                 throw new BuildFailedException("Could not save bootstrap scene.");
 
-            var output = Path.GetFullPath("Build/Windows/ULTRON.exe");
+            var output = Path.Combine(projectRoot, "Build", "Windows", "ULTRON.exe");
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             var options = new BuildPlayerOptions
             {
