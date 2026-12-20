@@ -39,7 +39,13 @@ public sealed record WorkItem(
         blockReason = BlockReason;
     }
 
-    public static WorkItem Create(string title, string description, string createdBy) =>
-        new(Guid.NewGuid(), title.Trim(), description.Trim(), createdBy,
-            DateTimeOffset.UtcNow);
+    /// <summary>Legacy DTO factory; Domain performs the authoritative task validation.</summary>
+    public static WorkItem Create(string title, string description, string createdBy)
+    {
+        var domain = Ultron.Domain.Tasks.WorkItem.Create(title, description, createdBy);
+        return new WorkItem(domain.Id, domain.Title, domain.Description, domain.CreatedBy,
+            domain.CreatedAt, domain.AssignedAgentId, (WorkItemStatus)(int)domain.Status,
+            domain.Attempt, domain.ResultSummary, domain.BlockReason,
+            domain.ParentTaskId, domain.DelegationDepth);
+    }
 }
