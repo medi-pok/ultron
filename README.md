@@ -8,7 +8,6 @@
 
 The active development branch is `rewrite/unity-6-migration`. It is an architecture and compatibility-audit branch, **not a Unity implementation or release candidate**.
 
-- Current audited branch head: `53bd595217dbae1eecb8bbb9c994050a71dceb5c`.
 - Existing desktop application in this repository is still **Godot 4.8 .NET (Mono)**.
 - Existing Core and llama.cpp adapter still target **.NET 10**.
 - The proposed Unity target is **Unity 6.7 LTS, Editor 6000.7.x**, using the stable Mono backend.
@@ -44,7 +43,7 @@ The intended desktop sections are Overview, World, Agents, Tasks, Models, Activi
 - `src/Ultron.Inference.LlamaCpp` — local llama.cpp OpenAI-compatible HTTP adapter.
 - `src/Ultron.Desktop` — existing Godot .NET desktop UI and isometric office prototype.
 - `tests/Ultron.Core.Tests` — Core and inference-adapter unit tests.
-- `config` — safe example configuration.
+- `config` — example configuration template (not currently loaded by the desktop application).
 - `docs` — architecture, migration, compatibility, quality gates and roadmap.
 - `ci`, `.circleci`, `.github/workflows` — build and validation automation.
 - `models`, `data`, `workspace` — local runtime directories; model weights, databases and user data are not committed.
