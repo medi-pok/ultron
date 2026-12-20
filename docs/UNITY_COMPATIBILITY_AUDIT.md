@@ -104,3 +104,26 @@ The second pass inspected every tracked C# file under `src/Ultron.Core` and `src
 - The Core and llama.cpp projects both still target `net10.0`; no portable retarget or Unity compile has been performed.
 - The Unity compatibility matrix remains provisional until a minimal compile test is run inside the exact Unity 6.7 Mono editor. In particular, API availability for `SocketsHttpHandler`, JSON libraries, generic enum validation and cancellation overloads must be proven, not inferred from the .NET 10 build.
 - No code was changed in this second pass. The only implementation-independent correction is documentation accuracy; the compatibility blockers above remain open work items. The previous 52-test CI result is still evidence for the .NET 10 Core only, not Unity compatibility.
+
+
+## Third-pass API inventory additions — 2026-12-20
+
+A further pass over the runtime source found additional .NET API surface that must be checked against the exact Unity Mono profile; the earlier compatibility tables were still not exhaustive:
+
+| API / type | Observed in | Migration action |
+|---|---|---|
+| `IReadOnlySet<T>` | `AgentProfile.AllowedToolIds` | Replace with a verified .NET Standard 2.1 abstraction (for example `IReadOnlyCollection<T>`) or provide a carefully tested compatibility type. |
+| `Stopwatch.GetElapsedTime(long)` | llama.cpp inference adapter | Replace with elapsed-time calculation using `Stopwatch.GetTimestamp()` and `Stopwatch.Frequency`, or verify an explicit compatible package. |
+| `HttpRequestException.StatusCode` and the status-code constructor | llama.cpp adapter | Verify the property/constructor against the exact target profile; preserve status reporting with a compatible error contract if absent. |
+| `System.Text.Json` / `System.Net.Http.Json` | llama.cpp adapter and Director planner | Pin explicit package versions compatible with the chosen Unity profile, or isolate serialization behind a tested adapter. |
+| `Enum.GetValues<TEnum>()`, `Enumerable.Order()`, `Task.WaitAsync` | existing tests | Keep the .NET 10 test harness separate; replace newer APIs in any test code that must compile inside Unity EditMode/PlayMode. |
+
+This list is an additional inventory, not a complete compatibility certificate. The exact Unity editor/compiler/runtime must remain the final authority. Search all source and transitive package APIs again during the actual port.
+
+## Third-pass behavior review — 2026-12-20
+
+- The specialist coordinator previously cancelled sibling tasks when a handler returned a non-success result, but an unexpected exception thrown by `TaskExecutionEngine.ExecuteAsync` did not cancel siblings immediately. This could leave sibling work running while `Task.WhenAll` waited. The coordinator now cancels the linked specialist token on both non-success results and exceptions.
+- A regression test, `UnexpectedSpecialistExceptionCancelsRunningSibling`, was added. Its result is pending the current GitHub Actions run; do not report it as passed until CI completes.
+- The Godot UI reads orchestrator snapshots and the legacy `TaskChanged` callback. It does not subscribe to `IUltronEventPublisher`. Its activity feed is in-memory and retains ten entries.
+- The 3D persona status labels reflect task snapshots, but persona movement remains ambient and is not task-driven navigation or collaboration.
+- The llama.cpp provider's default-created `HttpClient` disables automatic redirects. The optional injected `HttpClient` is a trusted dependency-injection seam; callers supplying one must also disable redirects to preserve the loopback-only network boundary. This boundary needs an explicit test/contract before the adapter is treated as a general-purpose production component.
