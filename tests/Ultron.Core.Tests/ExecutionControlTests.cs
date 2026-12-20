@@ -74,6 +74,31 @@ public sealed class ExecutionControlTests
     }
 
     [Fact]
+    public async Task EmergencyStopAndDisposeCanRaceWithoutThrowing()
+    {
+        for (var iteration = 0; iteration < 100; iteration++)
+        {
+            var control = new ExecutionControl();
+            using var start = new ManualResetEventSlim();
+            var stop = Task.Run(() =>
+            {
+                start.Wait();
+                control.EmergencyStop();
+            });
+            var dispose = Task.Run(() =>
+            {
+                start.Wait();
+                control.Dispose();
+            });
+
+            start.Set();
+            await Task.WhenAll(stop, dispose);
+
+            Assert.True(control.IsEmergencyStopped);
+        }
+    }
+
+    [Fact]
     public async Task DisposeWhilePausedReleasesWaitersWithCancellation()
     {
         var control = new ExecutionControl();
