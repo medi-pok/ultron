@@ -1,3 +1,5 @@
+> **Historical engineering log:** This document records the Godot command-center iterations on `feat/ultron-command-center-ui` and earlier stacked PRs. Its implementation notes and CI states are dated history, not current branch status. The active branch is `rewrite/unity-6-migration`; consult the live README, roadmap and repository audit for current state.
+
 # ULTRON Command Center UI — iterative cycle 2 (10 passes)
 
 ## Goal
