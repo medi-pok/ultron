@@ -38,6 +38,23 @@ public sealed class AgentDelegationCoordinatorTests
     }
 
     [Fact]
+    public void AssignedChildBatchValidationFailureLeavesParentAndChildrenUnchanged()
+    {
+        var orchestrator = CreateOrchestrator(out var parent);
+
+        Assert.Throws<KeyNotFoundException>(() => orchestrator.CreateAssignedChildTasks(
+            parent.Id,
+            new[]
+            {
+                ("researcher", "Valid first child", "This child must not be committed."),
+                ("missing-agent", "Invalid second child", "The missing agent must abort the entire batch.")
+            }));
+
+        Assert.Single(orchestrator.Tasks);
+        Assert.Equal(WorkItemStatus.Assigned, orchestrator.GetTask(parent.Id).Status);
+    }
+
+    [Fact]
     public async Task DelegationRejectsPlansAboveConfiguredLimitBeforeCreatingChildren()
     {
         var orchestrator = CreateOrchestrator(out var parent);
