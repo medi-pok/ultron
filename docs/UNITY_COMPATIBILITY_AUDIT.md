@@ -80,8 +80,8 @@ The second pass inspected every tracked C# file under `src/Ultron.Core` and `src
 | Construct | Observed in | Required action for Unity C# 9 |
 |---|---|---|
 | C# 11 `required` members | `UltronEvent`, delegation assignments/results, task orchestration models, llama.cpp request DTOs | Replace with constructor validation or a C# 9-compatible initialization contract; do not simply remove validation. |
-| C# 12 primary constructors | `InferenceTaskHandler`, `TaskExecutionEngine`, `TaskOrchestrator`, `LlamaCppServerProvider` (recheck exact declarations before port) | Rewrite as conventional constructors and explicit fields/properties. |
-| C# 12 collection expressions | `InMemoryUltronEventPublisher`, `AgentDelegationCoordinator`, `InferenceDirectorTaskPlanner`, `TaskOrchestrator`, `TaskStateMachine`, llama.cpp adapter | Replace with explicit array/list/dictionary initializers. |
+| C# 12 primary constructors | `InferenceTaskHandler`, `InferenceDirectorTaskPlanner`, `DirectorDelegationService` | Rewrite as conventional constructors and explicit fields/properties. |
+| C# 12 collection expressions | `TaskOrchestrator`, `TaskStateMachine` | Replace with explicit array/list/dictionary initializers. |
 | Record `with` updates and init-only properties | Domain contracts, `WorkItem`, events, orchestration | Decide whether to retain records with a verified compatibility shim or convert to immutable C# 9 classes; add equality/copy-semantics parity tests. |
 
 ### Additional API compatibility blockers
@@ -100,7 +100,7 @@ The second pass inspected every tracked C# file under `src/Ultron.Core` and `src
 ### Audit corrections and remaining unknowns
 
 - The migration plan's editor pin was inconsistent: it said Unity 6.7 LTS but gave `6000.6.x`. It is corrected to `6000.7.x`; an exact installed patch must still be selected and pinned in `ProjectVersion.txt` once the Unity project is created.
-- The source inventory confirms the C# 12 primary-constructor/collection-expression and C# 11 `required` blockers are present. The first audit table did not list all of them.
+- The source inventory confirms C# 12 primary constructors in `InferenceTaskHandler`, `InferenceDirectorTaskPlanner` and `DirectorDelegationService`; C# 12 collection expressions in `TaskOrchestrator` and `TaskStateMachine`; and C# 11 `required` members in the audited model/DTO declarations. The first audit table did not list all of them.
 - The Core and llama.cpp projects both still target `net10.0`; no portable retarget or Unity compile has been performed.
 - The Unity compatibility matrix remains provisional until a minimal compile test is run inside the exact Unity 6.7 Mono editor. In particular, API availability for `SocketsHttpHandler`, JSON libraries, generic enum validation and cancellation overloads must be proven, not inferred from the .NET 10 build.
 - No code was changed in this second pass. The only implementation-independent correction is documentation accuracy; the compatibility blockers above remain open work items. The previous 52-test CI result is still evidence for the .NET 10 Core only, not Unity compatibility.
