@@ -19,7 +19,7 @@ Status key: **Implemented** means source exists; **Tested** means a named check 
 - [x] Process-local event envelope/publisher, lifecycle publication and bounded failure diagnostics.
 - [x] Godot command-center pages and procedural office blockout.
 - [x] Task/agent status cards and office indicators reflect the current in-memory orchestrator snapshot.
-- [x] Core regression suite: 55 Core tests and 24 portable Domain/Application/Infrastructure tests passed with zero failures/skips on commit `4a72dd205c4017fdc44370fe30e5cadd9a396e7a` (run [50613637231](https://github.com/medi-pok/ultron/actions/runs/50613637231)).
+- [x] Core regression suite: 55 Core tests and 25 portable Domain/Application/Infrastructure tests passed with zero failures/skips on commit `4a72dd205c4017fdc44370fe30e5cadd9a396e7a` (run [50614004880](https://github.com/medi-pok/ultron/actions/runs/50614004880)).
 
 These tests do not prove Godot GUI behavior, Windows export, real GGUF inference, Unity Editor compilation or a Unity player runtime.
 
@@ -43,6 +43,7 @@ These tests do not prove Godot GUI behavior, Windows export, real GGUF inference
 - [ ] Replace path-check-plus-file-API access with OS-level handle-based no-follow operations and adversarial TOCTOU tests.
 - [ ] Verify every tool execution route, approval ledger and emergency-stop/pause enforcement before enabling production adapters.
 - [x] Revalidate registered agent identity before assignment and execution; reject unknown or removed agents.
+- [x] Serialize task assignment/execution per task within one orchestration-service instance; cross-instance compare-and-swap remains required.
 - [x] Reject undefined task status values, empty success summaries and null executor results; persist executor contract failures as failed tasks/events.
 
 The Unity portable-integration workflow passing is not equivalent to a Unity Editor compile or Windows player build. Preserve the Godot 4.8 application as the existing runnable desktop until Unity runtime gates pass.
