@@ -118,13 +118,8 @@ public sealed class LlamaCppServerProvider : IInferenceProvider, IDisposable
 
         if (!response.IsSuccessStatusCode)
         {
-            var errorBody = await response.Content.ReadAsStringAsync(cancellationToken)
-                .ConfigureAwait(false);
-            if (errorBody.Length > 512)
-                errorBody = errorBody[..512];
-
             throw new HttpRequestException(
-                $"Local llama.cpp server returned HTTP {(int)response.StatusCode}. See restricted diagnostic logs.",
+                $"Local llama.cpp server returned HTTP {(int)response.StatusCode}.",
                 null,
                 response.StatusCode);
         }
