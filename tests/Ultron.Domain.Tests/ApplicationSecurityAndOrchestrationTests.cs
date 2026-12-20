@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Ultron.Application.Orchestration;
+using Ultron.Application.Ports;
+using Ultron.Application.Security;
+using Ultron.Domain.Agents;
+using Ultron.Domain.Tasks;
+using Xunit;
+
+namespace Ultron.Domain.Tests
+{
+    public sealed class ApplicationSecurityAndOrchestrationTests
+    {
+        [Fact]
+        public async Task ReadOnlyToolCannotTargetOutsideWorkspace()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
+            var boundary = new WorkspaceBoundary(root);
+            var authorization = CreateAuthorization(boundary, "agent-a", "file.read");
+
+            var decision = await authorization.AuthorizeAsync(
+                new ToolAuthorizationRequest("agent-a", "file.read", ToolRiskLevel.ReadOnly, "../outside.txt"),
+                CancellationToken.None);
+
+            Assert.False(decision.IsAllowed);
+            Assert.False(decision.RequiresHumanApproval);
+        }
+
+        [Fact]
+        public async Task ReadOnlyToolWithWorkspacePathIsAllowed()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
+            var boundary = new WorkspaceBoundary(root);
+            var authorization = CreateAuthorization(boundary, "agent-a", "file.read");
+
+            var decision = await authorization.AuthorizeAsync(
+                new ToolAuthorizationRequest("agent-a", "file.read", ToolRiskLevel.ReadOnly, "notes/readme.txt"),
+                CancellationToken.None);
+
+            Assert.True(decision.IsAllowed);
+        }
+
+        [Fact]
+        public async Task ToolNotInAgentAllowListIsDenied()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
+            var authorization = CreateAuthorization(new WorkspaceBoundary(root), "agent-a", "file.read");
+
+            var decision = await authorization.AuthorizeAsync(
+                new ToolAuthorizationRequest("agent-a", "shell.run", ToolRiskLevel.ReadOnly, null),
+                CancellationToken.None);
+
+            Assert.False(decision.IsAllowed);
+        }
+
+        [Fact]
+        public async Task WorkspaceWriteRequiresHumanApprovalAfterCapabilityCheck()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
+            var authorization = CreateAuthorization(new WorkspaceBoundary(root), "agent-a", "file.write");
+
+            var decision = await authorization.AuthorizeAsync(
+                new ToolAuthorizationRequest("agent-a", "file.write", ToolRiskLevel.WorkspaceWrite, "output.txt"),
+                CancellationToken.None);
+
+            Assert.False(decision.IsAllowed);
+            Assert.True(decision.RequiresHumanApproval);
+        }
+
+        [Fact]
+        public void WorkspaceBoundaryRejectsTraversalAndAbsolutePaths()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
+            var boundary = new WorkspaceBoundary(root);
+
+            Assert.Throws<UnauthorizedAccessException>(() => boundary.ResolvePath("../outside.txt"));
+            Assert.Throws<UnauthorizedAccessException>(() => boundary.ResolvePath(Path.GetFullPath(Path.Combine(root, "..", "outside.txt"))));
+        }
+
+        [Fact]
+        public async Task UnexpectedExecutorExceptionPersistsFailedStateAndEvent()
+        {
+            var repository = new FakeTaskRepository();
+            var events = new FakeEventJournal();
+            var service = new TaskOrchestrationService(
+                repository,
+                new ThrowingExecutor(),
+                events,
+                new FakeClock());
+
+            var submitted = await service.SubmitAsync("Test task", "Exercise failure handling", "operator", CancellationToken.None);
+            await service.AssignAsync(submitted.Id, "agent-a", CancellationToken.None);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.ExecuteAsync(submitted.Id, CancellationToken.None));
+
+            var stored = await repository.GetAsync(submitted.Id, CancellationToken.None);
+            Assert.NotNull(stored);
+            Assert.Equal(WorkItemStatus.Failed, stored!.Status);
+            Assert.Equal(1, stored.Attempt);
+            Assert.Contains("InvalidOperationException", stored.BlockReason);
+            Assert.Contains(events.Items, item => item.EventType == "task.failed");
+        }
+
+        private static CapabilityAuthorizationService CreateAuthorization(
+            IWorkspaceBoundary boundary, string agentId, string allowedTool)
+        {
+            var descriptor = new AgentDescriptor(
+                agentId, "Test agent", AgentRole.Engineer,
+                Array.Empty<string>(), new[] { allowedTool });
+            return new CapabilityAuthorizationService(
+                new FakeAgentDirectory(descriptor),
+                new FakeApprovalLedger(),
+                boundary);
+        }
+
+        private sealed class FakeAgentDirectory : IAgentCapabilityDirectory
+        {
+            private readonly AgentDescriptor _agent;
+            public FakeAgentDirectory(AgentDescriptor agent) { _agent = agent; }
+            public Task<AgentDescriptor?> FindAsync(string agentId, CancellationToken cancellationToken)
+                => Task.FromResult(string.Equals(agentId, _agent.Id, StringComparison.Ordinal) ? _agent : null);
+        }
+
+        private sealed class FakeApprovalLedger : IToolApprovalLedger
+        {
+            public Task<bool> IsApprovedAsync(ToolAuthorizationRequest request, CancellationToken cancellationToken)
+                => Task.FromResult(false);
+        }
+
+        private sealed class FakeTaskRepository : ITaskRepository
+        {
+            private readonly Dictionary<Guid, WorkItem> _items = new Dictionary<Guid, WorkItem>();
+            public Task<WorkItem?> GetAsync(Guid taskId, CancellationToken cancellationToken)
+            {
+                _items.TryGetValue(taskId, out var item);
+                return Task.FromResult(item);
+            }
+            public Task SaveAsync(WorkItem task, CancellationToken cancellationToken)
+            {
+                _items[task.Id] = task;
+                return Task.CompletedTask;
+            }
+        }
+
+        private sealed class FakeEventJournal : IEventJournal
+        {
+            public List<ApplicationEvent> Items { get; } = new List<ApplicationEvent>();
+            public Task AppendAsync(ApplicationEvent item, CancellationToken cancellationToken)
+            {
+                Items.Add(item);
+                return Task.CompletedTask;
+            }
+            public Task<IReadOnlyList<ApplicationEvent>> ReadAfterAsync(long sequence, int limit, CancellationToken cancellationToken)
+                => Task.FromResult((IReadOnlyList<ApplicationEvent>)Items.AsReadOnly());
+        }
+
+        private sealed class FakeExecutor : IWorkItemExecutor
+        {
+            public Task<WorkItemExecutionResult> ExecuteAsync(WorkItem task, CancellationToken cancellationToken)
+                => Task.FromResult(new WorkItemExecutionResult(true, "ok"));
+        }
+
+        private sealed class ThrowingExecutor : IWorkItemExecutor
+        {
+            public Task<WorkItemExecutionResult> ExecuteAsync(WorkItem task, CancellationToken cancellationToken)
+                => throw new InvalidOperationException("test failure");
+        }
+
+        private sealed class FakeClock : IClock
+        {
+            public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
+        }
+    }
+}
