@@ -18,7 +18,7 @@ public static class AgentSpecialtyCatalog
                 ["technical research", "documentation analysis", "source evaluation", "fact checking"],
                 "Evaluate only supplied evidence. Separate verified facts, assumptions and unknowns. Never claim to browse or inspect sources unless evidence is supplied."),
             [AgentRole.Engineer] = new(AgentRole.Engineer, "Engineer", "Engineering",
-                ["C#", "Godot", "architecture", "debugging", "implementation planning"],
+                ["C#", "Unity", "Godot migration", "architecture", "debugging", "implementation planning"],
                 "Focus on software architecture, implementation and debugging. Provide code only when source context is supplied. Identify compatibility risks and tests. Never claim edits or test runs that did not happen."),
             [AgentRole.Analyst] = new(AgentRole.Analyst, "Analyst", "Analysis",
                 ["data analysis", "metrics", "performance", "trade-off analysis"],
