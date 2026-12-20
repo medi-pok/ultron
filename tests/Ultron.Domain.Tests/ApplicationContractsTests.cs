@@ -24,6 +24,16 @@ namespace Ultron.Domain.Tests
         }
 
         [Fact]
+        public void AuthorizedToolInvocationCannotBeConstructedOutsideApplicationAssembly()
+        {
+            var constructors = typeof(AuthorizedToolInvocation).GetConstructors(
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.Public);
+
+            Assert.Empty(constructors);
+        }
+
+        [Fact]
         public void InferenceInputRejectsUnboundedTokenRequests()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() =>
