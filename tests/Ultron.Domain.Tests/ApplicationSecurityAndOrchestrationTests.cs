@@ -81,6 +81,45 @@ namespace Ultron.Domain.Tests
         }
 
         [Fact]
+        public async Task ExecutionGatewayNeverInvokesToolWhenCapabilityIsDenied()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
+            var boundary = new WorkspaceBoundary(root);
+            var authorization = CreateAuthorization(boundary, "agent-a", "file.read");
+            var invoker = new FakeToolInvoker();
+            var gateway = new AuthorizedToolExecutionService(authorization, boundary, invoker);
+
+            var result = await gateway.ExecuteAsync(
+                new ToolInvocationRequest(
+                    new ToolAuthorizationRequest("agent-a", "shell.run", ToolRiskLevel.ReadOnly, null),
+                    "untrusted arguments"),
+                CancellationToken.None);
+
+            Assert.False(result.Executed);
+            Assert.False(invoker.WasInvoked);
+        }
+
+        [Fact]
+        public async Task ExecutionGatewayPassesCanonicalWorkspacePathToToolAdapter()
+        {
+            var root = Path.Combine(Path.GetTempPath(), "ultron-workspace-" + Guid.NewGuid().ToString("N"));
+            var boundary = new WorkspaceBoundary(root);
+            var authorization = CreateAuthorization(boundary, "agent-a", "file.read");
+            var invoker = new FakeToolInvoker();
+            var gateway = new AuthorizedToolExecutionService(authorization, boundary, invoker);
+
+            var result = await gateway.ExecuteAsync(
+                new ToolInvocationRequest(
+                    new ToolAuthorizationRequest("agent-a", "file.read", ToolRiskLevel.ReadOnly, "notes/readme.txt"),
+                    "read"),
+                CancellationToken.None);
+
+            Assert.True(result.Executed);
+            Assert.True(invoker.WasInvoked);
+            Assert.Equal(boundary.ResolvePath("notes/readme.txt"), invoker.LastInvocation!.ResolvedTargetPath);
+        }
+
+        [Fact]
         public async Task UnexpectedExecutorExceptionPersistsFailedStateAndEvent()
         {
             var repository = new FakeTaskRepository();
@@ -101,7 +140,7 @@ namespace Ultron.Domain.Tests
             Assert.NotNull(stored);
             Assert.Equal(WorkItemStatus.Failed, stored!.Status);
             Assert.Equal(1, stored.Attempt);
-            Assert.Contains("InvalidOperationException", stored.BlockReason);
+            Assert.Equal("Executor threw InvalidOperationException.", stored.BlockReason);
             Assert.Contains(events.Items, item => item.EventType == "task.failed");
         }
 
@@ -158,10 +197,17 @@ namespace Ultron.Domain.Tests
                 => Task.FromResult((IReadOnlyList<ApplicationEvent>)Items.AsReadOnly());
         }
 
-        private sealed class FakeExecutor : IWorkItemExecutor
+        private sealed class FakeToolInvoker : IToolInvoker
         {
-            public Task<WorkItemExecutionResult> ExecuteAsync(WorkItem task, CancellationToken cancellationToken)
-                => Task.FromResult(new WorkItemExecutionResult(true, "ok"));
+            public bool WasInvoked { get; private set; }
+            public AuthorizedToolInvocation? LastInvocation { get; private set; }
+
+            public Task<string> InvokeAsync(AuthorizedToolInvocation invocation, CancellationToken cancellationToken)
+            {
+                WasInvoked = true;
+                LastInvocation = invocation;
+                return Task.FromResult("ok");
+            }
         }
 
         private sealed class ThrowingExecutor : IWorkItemExecutor
