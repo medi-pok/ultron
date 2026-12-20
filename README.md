@@ -12,9 +12,9 @@ The active development branch is `rewrite/unity-6-migration`. It is an architect
 - Existing Core and llama.cpp adapter still target **.NET 10**.
 - The migration target is **Unity 6.7 LTS, Editor 6000.7.x**, using the stable Mono backend.
 - A Unity 6.7 project shell exists at `Unity/ULTRON.Unity`, pinned to Editor `6000.7.1f1`. Portable Domain/Application assemblies target `netstandard2.1` / C# 9 and are staged by CI; this is not yet an Editor compile or player build.
-- Core CI run [50613637231](https://github.com/medi-pok/ultron/actions/runs/50613637231) passed **55 Core tests and 24 portable tests**, with zero failures or skips.
-- Unity Portable Integration run [50613570194](https://github.com/medi-pok/ultron/actions/runs/50613570194) passed assembly build/staging and bootstrap-reference checks.
-- Unity Windows Player preflight run [50613637239](https://github.com/medi-pok/ultron/actions/runs/50613637239) passed, but the Unity player build/upload steps were skipped because `UNITY_LICENSE` was not configured. No Unity Editor compile, Windows player launch or GUI acceptance is verified.
+- Core CI run [50614004880](https://github.com/medi-pok/ultron/actions/runs/50614004880) passed **55 Core tests and 25 portable tests**, with zero failures or skips.
+- Unity Portable Integration run [50614004777](https://github.com/medi-pok/ultron/actions/runs/50614004777) passed assembly build/staging and bootstrap-reference checks.
+- Unity Windows Player preflight run [50614004850](https://github.com/medi-pok/ultron/actions/runs/50614004850) passed, but the Unity player build/upload steps were skipped because `UNITY_LICENSE` was not configured. No Unity Editor compile, Windows player launch or GUI acceptance is verified.
 
 See [the Unity migration plan](docs/UNITY_MIGRATION_PLAN.md) and [the compatibility audit](docs/UNITY_COMPATIBILITY_AUDIT.md) for the current blockers and acceptance gates.
 
