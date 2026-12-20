@@ -149,6 +149,8 @@ public partial class Main : Control
 
         _orchestrator.TaskChanged -= OnTaskChanged;
         _executionControl.Dispose();
+        if (_inferenceProvider is IDisposable disposableProvider)
+            disposableProvider.Dispose();
     }
 
     private static IInferenceProvider? CreateInferenceProvider()
