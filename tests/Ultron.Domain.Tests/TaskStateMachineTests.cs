@@ -34,6 +34,14 @@ namespace Ultron.Domain.Tests
         }
 
         [Fact]
+        public void UndefinedTaskStatusIsRejected()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new WorkItem(Guid.NewGuid(), "Task", "Description", "operator", DateTimeOffset.UtcNow,
+                    status: (WorkItemStatus)999));
+        }
+
+        [Fact]
         public void InvalidTaskIdentityIsRejected()
         {
             Assert.Throws<ArgumentException>(() =>
