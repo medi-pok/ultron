@@ -225,7 +225,7 @@ namespace Ultron.Domain.Tests
                 TryAssignAsync(service, submitted.Id));
 
             Assert.True(results[0] ^ results[1]);
-            Assert.Equal(1, events.Items.FindAll(item => item.EventType == "task.assigned").Count);
+            Assert.Single(events.Items.FindAll(item => item.EventType == "task.assigned"));
             var stored = await repository.GetAsync(submitted.Id, CancellationToken.None);
             Assert.NotNull(stored);
             Assert.Equal(WorkItemStatus.Assigned, stored!.Status);
