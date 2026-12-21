@@ -1,0 +1,24 @@
+image: Visual Studio 2022
+
+version: '{build}'
+
+configuration: Release
+
+test: off
+
+environment:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+build_script:
+  - ps: dotnet --info
+  - ps: dotnet restore tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj
+  - ps: dotnet test tests/Ultron.Core.Tests/Ultron.Core.Tests.csproj --configuration Release --no-restore --logger "trx;LogFileName=ultron-core-tests.trx"
+  - ps: dotnet restore tests/Ultron.Domain.Tests/Ultron.Domain.Tests.csproj
+  - ps: dotnet test tests/Ultron.Domain.Tests/Ultron.Domain.Tests.csproj --configuration Release --no-restore --logger "trx;LogFileName=ultron-domain-tests.trx"
+
+artifacts:
+  - path: tests/Ultron.Core.Tests/TestResults/*.trx
+    name: core-test-results
+  - path: tests/Ultron.Domain.Tests/TestResults/*.trx
+    name: domain-test-results
