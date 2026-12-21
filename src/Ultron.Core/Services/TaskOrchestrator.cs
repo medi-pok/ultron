@@ -7,7 +7,7 @@ using Ultron.Core.Persistence;
 namespace Ultron.Core.Services;
 
 /// <summary>
-/// In-memory orchestration foundation. Mutations and event publication are serialized.
+/// Single authoritative task orchestrator. Optional durable commits precede all visible mutations.
 /// The legacy TaskChanged event is retained as a safe compatibility adapter for the desktop UI.
 /// </summary>
 public sealed class TaskOrchestrator
@@ -90,13 +90,16 @@ public sealed class TaskOrchestrator
 
         lock (_mutationSync)
         {
+            var registeredEvent = UltronEvent.Create(UltronEventType.AgentRegistered,
+                $"Agent '{profile.Id}' registered.", agentId: profile.Id);
             lock (_sync)
             {
-                if (!_agents.TryAdd(profile.Id, profile))
+                if (_agents.ContainsKey(profile.Id))
                     throw new InvalidOperationException($"Agent '{profile.Id}' is already registered.");
+                _persistence?.Commit([], [registeredEvent]);
+                _agents.Add(profile.Id, profile);
             }
-            PublishSafely(UltronEvent.Create(UltronEventType.AgentRegistered,
-                $"Agent '{profile.Id}' registered.", agentId: profile.Id));
+            PublishSafely(registeredEvent);
         }
     }
 
