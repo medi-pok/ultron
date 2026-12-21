@@ -112,14 +112,15 @@ public sealed class ExecutionControl : IDisposable
             signal = _resumeSignal;
         }
 
-        // Release paused waiters before cancelling and disposing the shared token source.
-        signal.TrySetResult();
+        // Cancellation must win over the resume signal during disposal. Releasing
+        // waiters first can let WaitAsync observe a successful resume and hide disposal.
         try
         {
             _emergencyStop.Cancel();
         }
         finally
         {
+            signal.TrySetResult();
             _emergencyStop.Dispose();
         }
     }
