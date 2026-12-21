@@ -105,7 +105,7 @@ BEGIN SELECT RAISE(ABORT, 'forced task failure'); END;";
             var restored = await store.GetAsync(original.Id, CancellationToken.None);
             Assert.NotNull(restored);
             Assert.Equal(original.Title, restored!.Title);
-            Assert.Equal(1, (await store.ReadAfterAsync(0, 20, CancellationToken.None)).Count);
+            Assert.Single(await store.ReadAfterAsync(0, 20, CancellationToken.None));
         }
 
         [Fact]
@@ -128,7 +128,8 @@ BEGIN SELECT RAISE(ABORT, 'forced task failure'); END;";
             foreach (var task in tasks)
                 Assert.NotNull(await store.GetAsync(task.Id, CancellationToken.None));
 
-            Assert.Equal(tasks.Length, (await store.ReadAfterAsync(0, 20, CancellationToken.None)).Count);
+            var persistedEvents = await store.ReadAfterAsync(0, 20, CancellationToken.None);
+            Assert.Collection(persistedEvents, _ => { }, _ => { }, _ => { }, _ => { });
         }
 
         private static string NewDatabasePath()
