@@ -10,8 +10,8 @@ public static class TaskStateMachine
 {
     public static bool CanTransition(WorkItemStatus current, WorkItemStatus next) =>
         Ultron.Domain.Tasks.TaskStateMachine.CanTransition(
-            (Ultron.Domain.Tasks.WorkItemStatus)(int)current,
-            (Ultron.Domain.Tasks.WorkItemStatus)(int)next);
+            WorkItemCompatibility.ToDomain(current),
+            WorkItemCompatibility.ToDomain(next));
 
     public static WorkItem Transition(WorkItem item, WorkItemStatus next)
     {
@@ -19,7 +19,7 @@ public static class TaskStateMachine
         var domainItem = new Ultron.Domain.Tasks.WorkItem(
             item.Id, item.Title, item.Description, item.CreatedBy, item.CreatedAt,
             item.AssignedAgentId,
-            (Ultron.Domain.Tasks.WorkItemStatus)(int)item.Status,
+            WorkItemCompatibility.ToDomain(item.Status),
             item.Attempt, item.ResultSummary, item.BlockReason,
             item.ParentTaskId, item.DelegationDepth);
 
@@ -28,7 +28,7 @@ public static class TaskStateMachine
 
         return item with
         {
-            Status = (WorkItemStatus)(int)transitioned.Status,
+            Status = WorkItemCompatibility.ToCore(transitioned.Status),
             Attempt = transitioned.Attempt,
             BlockReason = transitioned.BlockReason
         };
