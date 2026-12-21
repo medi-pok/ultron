@@ -367,65 +367,6 @@ namespace Ultron.Domain.Tests
                 => Task.FromResult(false);
         }
 
-        private sealed class BarrierTaskRepository : ITaskRepository
-        {
-            private readonly Dictionary<Guid, WorkItem> _items = new Dictionary<Guid, WorkItem>();
-            private readonly object _sync = new object();
-            private readonly TaskCompletionSource<bool> _initialReads = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            private int _readCount;
-
-            public async Task<WorkItem?> GetAsync(Guid taskId, CancellationToken cancellationToken)
-            {
-                var read = Interlocked.Increment(ref _readCount);
-                if (read <= 2)
-                {
-                    if (read == 2) _initialReads.TrySetResult(true);
-                    await _initialReads.Task.ConfigureAwait(false);
-                }
-                lock (_sync)
-                {
-                    _items.TryGetValue(taskId, out var item);
-                    return item;
-                }
-            }
-
-            public Task SaveAsync(WorkItem task, CancellationToken cancellationToken)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                lock (_sync) _items[task.Id] = task;
-                return Task.CompletedTask;
-            }
-        }
-
-        private sealed class FakeTaskRepository : ITaskRepository
-        {
-            private readonly Dictionary<Guid, WorkItem> _items = new Dictionary<Guid, WorkItem>();
-            public Task<WorkItem?> GetAsync(Guid taskId, CancellationToken cancellationToken)
-            {
-                _items.TryGetValue(taskId, out var item);
-                return Task.FromResult(item);
-            }
-            public Task SaveAsync(WorkItem task, CancellationToken cancellationToken)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                _items[task.Id] = task;
-                return Task.CompletedTask;
-            }
-        }
-
-        private sealed class FakeEventJournal : IEventJournal
-        {
-            public List<ApplicationEvent> Items { get; } = new List<ApplicationEvent>();
-            public Task AppendAsync(ApplicationEvent item, CancellationToken cancellationToken)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                Items.Add(item);
-                return Task.CompletedTask;
-            }
-            public Task<IReadOnlyList<ApplicationEvent>> ReadAfterAsync(long sequence, int limit, CancellationToken cancellationToken)
-                => Task.FromResult((IReadOnlyList<ApplicationEvent>)Items.AsReadOnly());
-        }
-
         private sealed class FakeTaskEventStore : ITaskEventStore
         {
             private readonly Dictionary<Guid, WorkItem> _items = new Dictionary<Guid, WorkItem>();
