@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Microsoft.Data.Sqlite;
+using Ultron.Core.Services;
 using Ultron.Core.Events;
 using Ultron.Core.Tasks;
 using Ultron.Infrastructure.Persistence;
@@ -67,6 +68,48 @@ public sealed class SqliteCoreTaskMutationPersistenceTests
 
         var restored = Assert.Single(new SqliteCoreTaskMutationPersistence(path).LoadAll());
         Assert.Equal("Original", restored.Title);
+    }
+
+    [Fact]
+    public void OrchestratorDoesNotExposeTaskWhenDurableCommitFails()
+    {
+        var path = NewDatabasePath();
+        var store = new SqliteCoreTaskMutationPersistence(path);
+        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path }.ToString()))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = @"CREATE TRIGGER reject_core_event BEFORE INSERT ON application_events
+BEGIN SELECT RAISE(ABORT, 'forced event failure'); END;";
+            command.ExecuteNonQuery();
+        }
+
+        var orchestrator = new TaskOrchestrator(events: null, persistence: store);
+        Assert.Throws<SqliteException>(() => orchestrator.Submit("Atomic", "No in-memory mutation on failure."));
+        Assert.Empty(orchestrator.Tasks);
+    }
+
+    [Fact]
+    public void RestartMovesInterruptedAssignedTaskToWaitingForReview()
+    {
+        var path = NewDatabasePath();
+        var store = new SqliteCoreTaskMutationPersistence(path);
+        var assigned = WorkItem.Create("Interrupted", "Must not resume automatically", "test") with
+        {
+            AssignedAgentId = "director",
+            Status = WorkItemStatus.Assigned
+        };
+        store.Commit([assigned], [UltronEvent.Create(UltronEventType.TaskAssigned,
+            "Task assigned.", agentId: "director", taskId: assigned.Id,
+            status: WorkItemStatus.Assigned, previousStatus: WorkItemStatus.Queued)]);
+
+        var recovered = Assert.Single(new TaskOrchestrator(events: null,
+            persistence: new SqliteCoreTaskMutationPersistence(path)).Tasks);
+
+        Assert.Equal(WorkItemStatus.Waiting, recovered.Status);
+        Assert.Contains("Review", recovered.BlockReason);
+        Assert.Equal(WorkItemStatus.Waiting,
+            Assert.Single(new SqliteCoreTaskMutationPersistence(path).LoadAll()).Status);
     }
 
     private static string NewDatabasePath() =>
