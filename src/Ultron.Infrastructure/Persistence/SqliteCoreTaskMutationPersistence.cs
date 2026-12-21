@@ -102,8 +102,8 @@ FROM work_items ORDER BY created_at_utc,task_id;";
 
     public void Commit(IReadOnlyList<WorkItem> tasks, IReadOnlyList<UltronEvent> events)
     {
-        if (tasks is null) throw new ArgumentNullException(nameof(tasks));
-        if (events is null) throw new ArgumentNullException(nameof(events));
+        if (tasks == null) throw new ArgumentNullException(nameof(tasks));
+        if (events == null) throw new ArgumentNullException(nameof(events));
         if (tasks.Count == 0 && events.Count == 0) return;
         lock (_sync)
         {
