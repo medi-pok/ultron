@@ -245,23 +245,23 @@ public sealed class TaskOrchestrator
         lock (_mutationSync)
         {
             WorkItem updated;
-            WorkItemStatus previousStatus;
+            UltronEvent assignedEvent;
             lock (_sync)
             {
                 if (!_agents.ContainsKey(agentId))
                     throw new KeyNotFoundException($"Agent '{agentId}' is not registered.");
                 if (!_tasks.TryGetValue(taskId, out var current))
                     throw new KeyNotFoundException($"Task '{taskId}' was not found.");
-                previousStatus = current.Status;
+                var previousStatus = current.Status;
                 updated = TaskStateMachine.Transition(current, WorkItemStatus.Assigned)
                     with { AssignedAgentId = agentId };
-                var assignedEvent = UltronEvent.Create(UltronEventType.TaskAssigned,
+                assignedEvent = UltronEvent.Create(UltronEventType.TaskAssigned,
                     $"Task '{updated.Title}' assigned to '{agentId}'.", agentId: agentId,
                     taskId: updated.Id, status: updated.Status, previousStatus: previousStatus);
                 _persistence?.Commit([updated], [assignedEvent]);
                 _tasks[taskId] = updated;
-                PublishSafely(assignedEvent);
             }
+            PublishSafely(assignedEvent);
             NotifyTaskChanged(updated);
             return updated;
         }
@@ -277,6 +277,7 @@ public sealed class TaskOrchestrator
         lock (_mutationSync)
         {
             WorkItem updated;
+            UltronEvent changedEvent;
             lock (_sync)
             {
                 if (!_tasks.TryGetValue(taskId, out var current))
@@ -288,14 +289,14 @@ public sealed class TaskOrchestrator
                     ResultSummary = next == WorkItemStatus.Succeeded
                         ? resultSummary ?? current.ResultSummary : current.ResultSummary
                 };
-                var changedEvent = UltronEvent.Create(UltronEventType.TaskStatusChanged,
+                changedEvent = UltronEvent.Create(UltronEventType.TaskStatusChanged,
                     $"Task '{updated.Title}' changed from {current.Status} to {updated.Status}.",
                     agentId: updated.AssignedAgentId, taskId: updated.Id,
                     status: updated.Status, previousStatus: current.Status);
                 _persistence?.Commit([updated], [changedEvent]);
                 _tasks[taskId] = updated;
-                PublishSafely(changedEvent);
             }
+            PublishSafely(changedEvent);
             NotifyTaskChanged(updated);
             return updated;
         }
