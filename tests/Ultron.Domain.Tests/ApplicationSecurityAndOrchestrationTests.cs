@@ -186,13 +186,10 @@ namespace Ultron.Domain.Tests
         [Fact]
         public async Task AssignRejectsUnknownAgentWithoutChangingTaskOrRecordingAssignment()
         {
-            var repository = new FakeTaskRepository();
-            var events = new FakeEventJournal();
+            var store = new FakeTaskEventStore();
             var service = new TaskOrchestrationService(
-                repository,
-                CreateAgentDirectory("agent-a"),
+                store, CreateAgentDirectory("agent-a"),
                 new ThrowingExecutor(),
-                events,
                 new FakeClock());
 
             var submitted = await service.SubmitAsync("Unassigned task", "Unknown agent regression", "operator", CancellationToken.None);
@@ -200,23 +197,20 @@ namespace Ultron.Domain.Tests
             await Assert.ThrowsAsync<InvalidOperationException>(
                 () => service.AssignAsync(submitted.Id, "unknown-agent", CancellationToken.None));
 
-            var stored = await repository.GetAsync(submitted.Id, CancellationToken.None);
+            var stored = await store.GetAsync(submitted.Id, CancellationToken.None);
             Assert.NotNull(stored);
             Assert.Equal(WorkItemStatus.Queued, stored!.Status);
             Assert.Null(stored.AssignedAgentId);
-            Assert.DoesNotContain(events.Items, item => item.EventType == "task.assigned");
+            Assert.DoesNotContain(store.Items, item => item.EventType == "task.assigned");
         }
 
         [Fact]
         public async Task ConcurrentAssignmentsCannotBothWinForOneTask()
         {
-            var repository = new BarrierTaskRepository();
-            var events = new FakeEventJournal();
+            var store = new FakeTaskEventStore();
             var service = new TaskOrchestrationService(
-                repository,
-                CreateAgentDirectory("agent-a"),
+                store, CreateAgentDirectory("agent-a"),
                 new TrackingExecutor(),
-                events,
                 new FakeClock());
             var submitted = await service.SubmitAsync("Concurrent task", "Assignment serialization regression", "operator", CancellationToken.None);
 
@@ -225,8 +219,8 @@ namespace Ultron.Domain.Tests
                 TryAssignAsync(service, submitted.Id));
 
             Assert.True(results[0] ^ results[1]);
-            Assert.Single(events.Items.FindAll(item => item.EventType == "task.assigned"));
-            var stored = await repository.GetAsync(submitted.Id, CancellationToken.None);
+            Assert.Single(store.Items.FindAll(item => item.EventType == "task.assigned"));
+            var stored = await store.GetAsync(submitted.Id, CancellationToken.None);
             Assert.NotNull(stored);
             Assert.Equal(WorkItemStatus.Assigned, stored!.Status);
         }
@@ -234,14 +228,14 @@ namespace Ultron.Domain.Tests
         [Fact]
         public async Task ExecuteRejectsAgentThatWasRemovedAfterAssignment()
         {
-            var repository = new FakeTaskRepository();
-            var events = new FakeEventJournal();
+            var store = new FakeTaskEventStore();
             var agentDirectory = new FakeAgentDirectory(new AgentDescriptor(
                 "agent-a", "Test agent", AgentRole.Engineer,
                 Array.Empty<string>(), Array.Empty<string>()));
             var executor = new TrackingExecutor();
             var service = new TaskOrchestrationService(
-                repository, agentDirectory, executor, events, new FakeClock());
+                store, agentDirectory, executor,
+                new FakeClock());
 
             var submitted = await service.SubmitAsync("Assigned task", "Agent removal regression", "operator", CancellationToken.None);
             await service.AssignAsync(submitted.Id, "agent-a", CancellationToken.None);
@@ -250,23 +244,20 @@ namespace Ultron.Domain.Tests
             await Assert.ThrowsAsync<InvalidOperationException>(
                 () => service.ExecuteAsync(submitted.Id, CancellationToken.None));
 
-            var stored = await repository.GetAsync(submitted.Id, CancellationToken.None);
+            var stored = await store.GetAsync(submitted.Id, CancellationToken.None);
             Assert.NotNull(stored);
             Assert.Equal(WorkItemStatus.Assigned, stored!.Status);
             Assert.False(executor.WasInvoked);
-            Assert.DoesNotContain(events.Items, item => item.EventType == "task.started");
+            Assert.DoesNotContain(store.Items, item => item.EventType == "task.started");
         }
 
         [Fact]
         public async Task UnexpectedExecutorExceptionPersistsFailedStateAndEvent()
         {
-            var repository = new FakeTaskRepository();
-            var events = new FakeEventJournal();
+            var store = new FakeTaskEventStore();
             var service = new TaskOrchestrationService(
-                repository,
-                CreateAgentDirectory("agent-a"),
+                store, CreateAgentDirectory("agent-a"),
                 new ThrowingExecutor(),
-                events,
                 new FakeClock());
 
             var submitted = await service.SubmitAsync("Test task", "Exercise failure handling", "operator", CancellationToken.None);
@@ -275,24 +266,21 @@ namespace Ultron.Domain.Tests
             await Assert.ThrowsAsync<InvalidOperationException>(
                 () => service.ExecuteAsync(submitted.Id, CancellationToken.None));
 
-            var stored = await repository.GetAsync(submitted.Id, CancellationToken.None);
+            var stored = await store.GetAsync(submitted.Id, CancellationToken.None);
             Assert.NotNull(stored);
             Assert.Equal(WorkItemStatus.Failed, stored!.Status);
             Assert.Equal(1, stored.Attempt);
             Assert.Equal("Executor threw InvalidOperationException.", stored.BlockReason);
-            Assert.Contains(events.Items, item => item.EventType == "task.failed");
+            Assert.Contains(store.Items, item => item.EventType == "task.failed");
         }
 
         [Fact]
         public async Task NullExecutorResultPersistsFailedStateAndEvent()
         {
-            var repository = new FakeTaskRepository();
-            var events = new FakeEventJournal();
+            var store = new FakeTaskEventStore();
             var service = new TaskOrchestrationService(
-                repository,
-                CreateAgentDirectory("agent-a"),
+                store, CreateAgentDirectory("agent-a"),
                 new NullResultExecutor(),
-                events,
                 new FakeClock());
 
             var submitted = await service.SubmitAsync("Null result task", "Executor contract regression", "operator", CancellationToken.None);
@@ -301,26 +289,23 @@ namespace Ultron.Domain.Tests
             await Assert.ThrowsAsync<InvalidOperationException>(
                 () => service.ExecuteAsync(submitted.Id, CancellationToken.None));
 
-            var stored = await repository.GetAsync(submitted.Id, CancellationToken.None);
+            var stored = await store.GetAsync(submitted.Id, CancellationToken.None);
             Assert.NotNull(stored);
             Assert.Equal(WorkItemStatus.Failed, stored!.Status);
             Assert.Equal("Executor threw InvalidOperationException.", stored.BlockReason);
-            Assert.Contains(events.Items, item => item.EventType == "task.failed");
+            Assert.Contains(store.Items, item => item.EventType == "task.failed");
         }
 
         [Fact]
         public async Task LateCancellationDoesNotStrandCompletedExecutorInRunningState()
         {
-            var repository = new FakeTaskRepository();
-            var events = new FakeEventJournal();
+            var store = new FakeTaskEventStore();
             using (var cancellation = new CancellationTokenSource())
             {
                 var service = new TaskOrchestrationService(
-                    repository,
-                    CreateAgentDirectory("agent-a"),
+                store, CreateAgentDirectory("agent-a"),
                     new CancellingSuccessfulExecutor(cancellation),
-                    events,
-                    new FakeClock());
+                new FakeClock());
 
                 var submitted = await service.SubmitAsync("Completed task", "Cancellation race", "operator", CancellationToken.None);
                 await service.AssignAsync(submitted.Id, "agent-a", CancellationToken.None);
@@ -328,10 +313,10 @@ namespace Ultron.Domain.Tests
                 var final = await service.ExecuteAsync(submitted.Id, cancellation.Token);
 
                 Assert.Equal(WorkItemStatus.Succeeded, final.Status);
-                var stored = await repository.GetAsync(submitted.Id, CancellationToken.None);
+                var stored = await store.GetAsync(submitted.Id, CancellationToken.None);
                 Assert.NotNull(stored);
                 Assert.Equal(WorkItemStatus.Succeeded, stored!.Status);
-                Assert.Contains(events.Items, item => item.EventType == "task.succeeded");
+                Assert.Contains(store.Items, item => item.EventType == "task.succeeded");
             }
         }
 
@@ -439,6 +424,42 @@ namespace Ultron.Domain.Tests
             }
             public Task<IReadOnlyList<ApplicationEvent>> ReadAfterAsync(long sequence, int limit, CancellationToken cancellationToken)
                 => Task.FromResult((IReadOnlyList<ApplicationEvent>)Items.AsReadOnly());
+        }
+
+        private sealed class FakeTaskEventStore : ITaskEventStore
+        {
+            private readonly Dictionary<Guid, WorkItem> _items = new Dictionary<Guid, WorkItem>();
+            private readonly object _sync = new object();
+
+            public List<ApplicationEvent> Items { get; } = new List<ApplicationEvent>();
+
+            public Task<WorkItem?> GetAsync(Guid taskId, CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                lock (_sync)
+                {
+                    _items.TryGetValue(taskId, out var item);
+                    return Task.FromResult(item);
+                }
+            }
+
+            public Task SaveAndAppendAsync(WorkItem task, ApplicationEvent item, CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                lock (_sync)
+                {
+                    _items[task.Id] = task;
+                    Items.Add(item);
+                }
+                return Task.CompletedTask;
+            }
+
+            public Task<IReadOnlyList<ApplicationEvent>> ReadAfterAsync(long sequence, int limit, CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                lock (_sync)
+                    return Task.FromResult((IReadOnlyList<ApplicationEvent>)Items.AsReadOnly());
+            }
         }
 
         private sealed class FakeToolInvoker : IToolInvoker
