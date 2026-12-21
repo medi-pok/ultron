@@ -7,8 +7,8 @@ using Ultron.Core.Events;
 using Ultron.Core.Persistence;
 using Ultron.Core.Tasks;
 
-namespace Ultron.Infrastructure.Persistence;
-
+namespace Ultron.Infrastructure.Persistence
+{
 /// <summary>
 /// Synchronous desktop adapter. Optimistic versions are captured on load and advanced
 /// only after a transaction commits, preventing stale desktop instances from overwriting
@@ -175,4 +175,5 @@ VALUES($id,$type,$time,$payload);";
     private static string NullableString(string? value) => value is null ? "null" : "\"" + Escape(value) + "\"";
     private static string Escape(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"")
         .Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t");
+}
 }
