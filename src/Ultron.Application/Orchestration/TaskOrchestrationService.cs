@@ -126,7 +126,6 @@ namespace Ultron.Application.Orchestration
             await RequireTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
             using (await AcquireTaskGateAsync(taskId, cancellationToken).ConfigureAwait(false))
             {
-            {
                 var current = await RequireTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
                 var agent = await RequireAgentAsync(agentId.Trim(), cancellationToken).ConfigureAwait(false);
                 var assigned = TaskStateMachine.Transition(current, WorkItemStatus.Assigned);
@@ -138,14 +137,12 @@ namespace Ultron.Application.Orchestration
                 await PersistAsync("task.assigned", assigned, cancellationToken).ConfigureAwait(false);
                 return assigned;
             }
-            }
         }
 
         public async Task<WorkItem> ExecuteAsync(Guid taskId, CancellationToken cancellationToken)
         {
             await RequireTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
             using (await AcquireTaskGateAsync(taskId, cancellationToken).ConfigureAwait(false))
-            {
             {
                 var current = await RequireTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
                 if (current.Status != WorkItemStatus.Assigned || string.IsNullOrWhiteSpace(current.AssignedAgentId))
@@ -195,7 +192,6 @@ namespace Ultron.Application.Orchestration
                     final,
                     CancellationToken.None).ConfigureAwait(false);
                 return final;
-            }
             }
         }
 
