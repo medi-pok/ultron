@@ -384,6 +384,23 @@ namespace Ultron.Domain.Tests
                 }
             }
 
+            public Task<IReadOnlyList<WorkItem>> ListRecoverableAsync(int limit, CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (limit < 1) throw new ArgumentOutOfRangeException(nameof(limit));
+                lock (_sync)
+                {
+                    var recoverable = _items.Values
+                        .Where(task => task.Status is WorkItemStatus.Queued or WorkItemStatus.Planned
+                            or WorkItemStatus.Assigned or WorkItemStatus.Running
+                            or WorkItemStatus.Waiting or WorkItemStatus.NeedsApproval)
+                        .Take(limit)
+                        .ToList()
+                        .AsReadOnly();
+                    return Task.FromResult((IReadOnlyList<WorkItem>)recoverable);
+                }
+            }
+
             public Task SaveAndAppendAsync(WorkItem task, ApplicationEvent item, CancellationToken cancellationToken)
             {
                 cancellationToken.ThrowIfCancellationRequested();
