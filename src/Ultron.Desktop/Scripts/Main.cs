@@ -7,6 +7,7 @@ using Ultron.Core.Policies;
 using Ultron.Core.Services;
 using Ultron.Core.Tasks;
 using Ultron.Inference.LlamaCpp;
+using Ultron.Infrastructure.Persistence;
 
 namespace Ultron.Desktop;
 
@@ -49,7 +50,7 @@ public partial class Main : Control
     private static readonly Color Amber = new("#f4bd62");
     private static readonly Color Red = new("#ff7185");
 
-    private readonly TaskOrchestrator _orchestrator = new();
+    private readonly TaskOrchestrator _orchestrator;
     private readonly AutonomyPolicy _policy = new();
     private readonly ExecutionControl _executionControl = new();
     private readonly IInferenceProvider? _inferenceProvider;
@@ -81,6 +82,10 @@ public partial class Main : Control
 
     public Main()
     {
+        var databasePath = System.IO.Path.Combine(OS.GetUserDataDir(), "ultron.db");
+        _orchestrator = new TaskOrchestrator(
+            events: null,
+            persistence: new SqliteCoreTaskMutationPersistence(databasePath));
         _inferenceProvider = CreateInferenceProvider();
         _executionEngine = new TaskExecutionEngine(
             _orchestrator,
