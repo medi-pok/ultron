@@ -9,6 +9,17 @@ namespace Ultron.Application.Ports
 {
     public interface IClock { DateTimeOffset UtcNow { get; } }
 
+    /// <summary>
+    /// Atomic persistence boundary for task state and its corresponding audit event.
+    /// Implementations must commit both records in one durable transaction or neither.
+    /// </summary>
+    public interface ITaskEventStore
+    {
+        Task<WorkItem?> GetAsync(Guid taskId, CancellationToken cancellationToken);
+        Task SaveAndAppendAsync(WorkItem task, ApplicationEvent item, CancellationToken cancellationToken);
+        Task<IReadOnlyList<ApplicationEvent>> ReadAfterAsync(long sequence, int limit, CancellationToken cancellationToken);
+    }
+
     public interface ITaskRepository
     {
         Task<WorkItem?> GetAsync(Guid taskId, CancellationToken cancellationToken);
