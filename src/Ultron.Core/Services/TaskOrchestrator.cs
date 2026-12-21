@@ -28,8 +28,34 @@ public sealed class TaskOrchestrator
         _events = events ?? new InMemoryUltronEventPublisher();
         _persistence = persistence;
         if (_persistence is not null)
+        {
             foreach (var task in _persistence.LoadAll())
                 _tasks.Add(task.Id, task);
+
+            // Interrupted execution is never resumed automatically. Require an explicit
+            // operator retry after restart by returning active work to the review queue.
+            var recovered = _tasks.Values
+                .Where(task => task.Status is WorkItemStatus.Assigned or WorkItemStatus.Running)
+                .Select(task => task with
+                {
+                    Status = WorkItemStatus.Waiting,
+                    BlockReason = "Interrupted by application shutdown or crash. Review before retrying."
+                }).ToArray();
+            if (recovered.Length > 0)
+            {
+                var recoveryEvents = recovered.Select(task =>
+                {
+                    var previous = _tasks[task.Id].Status;
+                    return UltronEvent.Create(UltronEventType.TaskStatusChanged,
+                        $"Task '{task.Title}' recovered for operator review.",
+                        agentId: task.AssignedAgentId, taskId: task.Id,
+                        status: task.Status, previousStatus: previous);
+                }).ToArray();
+                _persistence.Commit(recovered, recoveryEvents);
+                foreach (var task in recovered) _tasks[task.Id] = task;
+                foreach (var item in recoveryEvents) PublishSafely(item);
+            }
+        }
     }
 
     /// <summary>Compatibility notification; each subscriber is isolated from committed mutations.</summary>
