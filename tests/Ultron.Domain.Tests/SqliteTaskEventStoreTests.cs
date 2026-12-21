@@ -162,6 +162,29 @@ BEGIN SELECT RAISE(ABORT, 'forced task failure'); END;";
             Assert.Collection(persistedEvents, _ => { }, _ => { }, _ => { }, _ => { });
         }
 
+        [Fact]
+        public async Task IndependentStoreInstancesSerializeConcurrentTransactions()
+        {
+            var database = NewDatabasePath();
+            var first = new SqliteTaskEventStore(database);
+            var second = new SqliteTaskEventStore(database);
+            await first.InitializeAsync(CancellationToken.None);
+            await second.InitializeAsync(CancellationToken.None);
+
+            var tasks = new[] { CreateTask(), CreateTask(), CreateTask(), CreateTask() };
+            var writes = Array.ConvertAll(tasks, (task, index) =>
+                (index % 2 == 0 ? first : second).SaveAndAppendAsync(
+                    task, CreateEvent(task, "task.submitted"), CancellationToken.None));
+
+            await Task.WhenAll(writes);
+
+            var reopened = new SqliteTaskEventStore(database);
+            await reopened.InitializeAsync(CancellationToken.None);
+            foreach (var task in tasks)
+                Assert.NotNull(await reopened.GetAsync(task.Id, CancellationToken.None));
+            Assert.Equal(4, (await reopened.ReadAfterAsync(0, 20, CancellationToken.None)).Count);
+        }
+
         private static string NewDatabasePath()
         {
             return Path.Combine(Path.GetTempPath(), "ultron-task-event-" + Guid.NewGuid().ToString("N") + ".db");
