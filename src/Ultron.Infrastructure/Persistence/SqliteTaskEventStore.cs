@@ -115,6 +115,51 @@ FROM work_items WHERE task_id=$id;";
             }
         }
 
+        /// <summary>Lists non-terminal tasks that require inspection or recovery after restart.</summary>
+        public async Task<IReadOnlyList<WorkItem>> ListRecoverableAsync(
+            int limit,
+            CancellationToken cancellationToken)
+        {
+            if (limit < 1 || limit > 10000) throw new ArgumentOutOfRangeException(nameof(limit));
+
+            var tasks = new List<WorkItem>();
+            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                using (var connection = new SqliteConnection(_connectionString))
+                {
+                    await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.CommandText = @"SELECT task_id,title,description,created_by,created_at_utc,
+assigned_agent_id,status,attempt,result_summary,block_reason,parent_task_id,delegation_depth
+FROM work_items
+WHERE status IN ($queued,$planned,$assigned,$running,$waiting,$approval)
+ORDER BY created_at_utc, task_id
+LIMIT $limit;";
+                        command.Parameters.AddWithValue("$queued", (int)WorkItemStatus.Queued);
+                        command.Parameters.AddWithValue("$planned", (int)WorkItemStatus.Planned);
+                        command.Parameters.AddWithValue("$assigned", (int)WorkItemStatus.Assigned);
+                        command.Parameters.AddWithValue("$running", (int)WorkItemStatus.Running);
+                        command.Parameters.AddWithValue("$waiting", (int)WorkItemStatus.Waiting);
+                        command.Parameters.AddWithValue("$approval", (int)WorkItemStatus.NeedsApproval);
+                        command.Parameters.AddWithValue("$limit", limit);
+                        using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+                        {
+                            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                                tasks.Add(ReadWorkItem(reader));
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                _gate.Release();
+            }
+
+            return tasks.AsReadOnly();
+        }
+
         public async Task SaveAndAppendAsync(
             WorkItem task,
             ApplicationEvent item,
