@@ -134,8 +134,8 @@ namespace Ultron.Application.Orchestration
 
         private Task PersistAsync(string eventType, WorkItem task, CancellationToken token)
         {
-            var payload = "{\\"taskId\\":\\"" + task.Id.ToString("D") +
-                "\\",\\"status\\":\\"" + task.Status + "\\"}";
+            var payload = "{\"taskId\":\"" + task.Id.ToString("D") +
+                "\",\"status\":\"" + task.Status + "\"}";
             var item = new ApplicationEvent(0, Guid.NewGuid(), eventType, _clock.UtcNow, payload);
             return _store.SaveAndAppendAsync(task, item, token);
         }
