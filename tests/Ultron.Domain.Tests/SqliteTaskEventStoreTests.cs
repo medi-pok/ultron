@@ -38,6 +38,36 @@ namespace Ultron.Domain.Tests
         }
 
         [Fact]
+        public async Task RecoverableTaskListingReturnsOnlyNonTerminalTasksInStableOrder()
+        {
+            var database = NewDatabasePath();
+            var store = new SqliteTaskEventStore(database);
+            await store.InitializeAsync(CancellationToken.None);
+
+            var queued = CreateTask();
+            var running = new WorkItem(
+                Guid.NewGuid(), "Running task", "Must be inspected after restart",
+                "test-suite", DateTimeOffset.UtcNow, status: WorkItemStatus.Running, attempt: 1);
+            var succeeded = new WorkItem(
+                Guid.NewGuid(), "Completed task", "Must not be recovered",
+                "test-suite", DateTimeOffset.UtcNow, status: WorkItemStatus.Succeeded,
+                resultSummary: "complete");
+
+            await store.SaveAndAppendAsync(queued, CreateEvent(queued, "task.submitted"), CancellationToken.None);
+            await store.SaveAndAppendAsync(running, CreateEvent(running, "task.started"), CancellationToken.None);
+            await store.SaveAndAppendAsync(succeeded, CreateEvent(succeeded, "task.succeeded"), CancellationToken.None);
+
+            var reopened = new SqliteTaskEventStore(database);
+            await reopened.InitializeAsync(CancellationToken.None);
+            var recoverable = await reopened.ListRecoverableAsync(10, CancellationToken.None);
+
+            Assert.Equal(2, recoverable.Count);
+            Assert.Contains(recoverable, task => task.Id == queued.Id && task.Status == WorkItemStatus.Queued);
+            Assert.Contains(recoverable, task => task.Id == running.Id && task.Status == WorkItemStatus.Running);
+            Assert.DoesNotContain(recoverable, task => task.Id == succeeded.Id);
+        }
+
+        [Fact]
         public async Task EventInsertFailureRollsBackTaskWrite()
         {
             var database = NewDatabasePath();
