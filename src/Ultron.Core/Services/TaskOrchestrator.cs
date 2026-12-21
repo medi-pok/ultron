@@ -1,6 +1,7 @@
 using Ultron.Core.Agents;
 using Ultron.Core.Events;
 using Ultron.Core.Tasks;
+using Ultron.Core.Persistence;
 
 namespace Ultron.Core.Services;
 
@@ -18,10 +19,18 @@ public sealed class TaskOrchestrator
     private readonly object _publishFailureSync = new();
     private readonly Queue<UltronEventPublishFailure> _publishFailures = new();
     private readonly IUltronEventPublisher _events;
+    private readonly ITaskMutationPersistence? _persistence;
 
-    public TaskOrchestrator() : this(null) { }
-    public TaskOrchestrator(IUltronEventPublisher? events) =>
+    public TaskOrchestrator() : this(null, null) { }
+    public TaskOrchestrator(IUltronEventPublisher? events) : this(events, null) { }
+    public TaskOrchestrator(IUltronEventPublisher? events, ITaskMutationPersistence? persistence)
+    {
         _events = events ?? new InMemoryUltronEventPublisher();
+        _persistence = persistence;
+        if (_persistence is not null)
+            foreach (var task in _persistence.LoadAll())
+                _tasks.Add(task.Id, task);
+    }
 
     /// <summary>Compatibility notification; each subscriber is isolated from committed mutations.</summary>
     public event Action<WorkItem>? TaskChanged;
@@ -115,9 +124,14 @@ public sealed class TaskOrchestrator
                 ParentTaskId = parentTaskId,
                 DelegationDepth = delegationDepth
             };
-            lock (_sync) _tasks.Add(item.Id, item);
-            PublishSafely(UltronEvent.Create(UltronEventType.TaskSubmitted,
-                $"Task '{item.Title}' submitted.", taskId: item.Id, status: item.Status));
+            var submittedEvent = UltronEvent.Create(UltronEventType.TaskSubmitted,
+                $"Task '{item.Title}' submitted.", taskId: item.Id, status: item.Status);
+            lock (_sync)
+            {
+                _persistence?.Commit([item], [submittedEvent]);
+                _tasks.Add(item.Id, item);
+            }
+            PublishSafely(submittedEvent);
             NotifyTaskChanged(item);
             return item;
         }
@@ -140,6 +154,7 @@ public sealed class TaskOrchestrator
             WorkItem parent;
             WorkItem updatedParent;
             WorkItem[] children;
+            var durableEvents = new List<UltronEvent>();
             lock (_sync)
             {
                 if (!_tasks.TryGetValue(parentTaskId, out parent!))
@@ -152,9 +167,7 @@ public sealed class TaskOrchestrator
                     throw new InvalidOperationException("Only a Director-assigned task can create delegated work.");
 
                 updatedParent = parent.Status == WorkItemStatus.Running
-                    ? parent
-                    : TaskStateMachine.Transition(parent, WorkItemStatus.Running);
-
+                    ? parent : TaskStateMachine.Transition(parent, WorkItemStatus.Running);
                 children = new WorkItem[assignments.Count];
                 for (var index = 0; index < assignments.Count; index++)
                 {
@@ -165,43 +178,37 @@ public sealed class TaskOrchestrator
                     if (string.IsNullOrWhiteSpace(assignment.Title) ||
                         string.IsNullOrWhiteSpace(assignment.Description))
                         throw new ArgumentException("Every child task requires a title and description.", nameof(assignments));
-                    var child = WorkItem.Create(
-                        assignment.Title, assignment.Description, parent.AssignedAgentId!) with
+                    children[index] = WorkItem.Create(assignment.Title, assignment.Description, parent.AssignedAgentId!) with
                     {
-                        ParentTaskId = parent.Id,
-                        DelegationDepth = parent.DelegationDepth + 1,
-                        AssignedAgentId = agent.Id,
-                        Status = WorkItemStatus.Assigned
+                        ParentTaskId = parent.Id, DelegationDepth = parent.DelegationDepth + 1,
+                        AssignedAgentId = agent.Id, Status = WorkItemStatus.Assigned
                     };
-                    children[index] = child;
                 }
 
-                // No state changes occur until all parent/agent/child validation succeeds.
-                _tasks[parentTaskId] = updatedParent;
+                if (updatedParent != parent)
+                    durableEvents.Add(UltronEvent.Create(UltronEventType.TaskStatusChanged,
+                        $"Task '{updatedParent.Title}' changed from {parent.Status} to {updatedParent.Status}.",
+                        agentId: updatedParent.AssignedAgentId, taskId: updatedParent.Id,
+                        status: updatedParent.Status, previousStatus: parent.Status));
                 foreach (var child in children)
-                    _tasks.Add(child.Id, child);
+                {
+                    durableEvents.Add(UltronEvent.Create(UltronEventType.TaskSubmitted,
+                        $"Task '{child.Title}' submitted.", taskId: child.Id, status: child.Status));
+                    durableEvents.Add(UltronEvent.Create(UltronEventType.TaskAssigned,
+                        $"Task '{child.Title}' assigned to '{child.AssignedAgentId}'.",
+                        agentId: child.AssignedAgentId, taskId: child.Id, status: child.Status,
+                        previousStatus: WorkItemStatus.Queued));
+                }
+
+                var changedTasks = updatedParent == parent ? children : new[] { updatedParent }.Concat(children).ToArray();
+                _persistence?.Commit(changedTasks, durableEvents);
+                _tasks[parentTaskId] = updatedParent;
+                foreach (var child in children) _tasks.Add(child.Id, child);
             }
 
-            if (updatedParent != parent)
-            {
-                PublishSafely(UltronEvent.Create(UltronEventType.TaskStatusChanged,
-                    $"Task '{updatedParent.Title}' changed from {parent.Status} to {updatedParent.Status}.",
-                    agentId: updatedParent.AssignedAgentId, taskId: updatedParent.Id,
-                    status: updatedParent.Status, previousStatus: parent.Status));
-                NotifyTaskChanged(updatedParent);
-            }
-
-            foreach (var child in children)
-            {
-                PublishSafely(UltronEvent.Create(UltronEventType.TaskSubmitted,
-                    $"Task '{child.Title}' submitted.", taskId: child.Id, status: child.Status));
-                PublishSafely(UltronEvent.Create(UltronEventType.TaskAssigned,
-                    $"Task '{child.Title}' assigned to '{child.AssignedAgentId}'.",
-                    agentId: child.AssignedAgentId, taskId: child.Id, status: child.Status,
-                    previousStatus: WorkItemStatus.Queued));
-                NotifyTaskChanged(child);
-            }
-
+            foreach (var item in durableEvents) PublishSafely(item);
+            if (updatedParent != parent) NotifyTaskChanged(updatedParent);
+            foreach (var child in children) NotifyTaskChanged(child);
             return children;
         }
     }
@@ -221,11 +228,13 @@ public sealed class TaskOrchestrator
                 previousStatus = current.Status;
                 updated = TaskStateMachine.Transition(current, WorkItemStatus.Assigned)
                     with { AssignedAgentId = agentId };
+                var assignedEvent = UltronEvent.Create(UltronEventType.TaskAssigned,
+                    $"Task '{updated.Title}' assigned to '{agentId}'.", agentId: agentId,
+                    taskId: updated.Id, status: updated.Status, previousStatus: previousStatus);
+                _persistence?.Commit([updated], [assignedEvent]);
                 _tasks[taskId] = updated;
+                PublishSafely(assignedEvent);
             }
-            PublishSafely(UltronEvent.Create(UltronEventType.TaskAssigned,
-                $"Task '{updated.Title}' assigned to '{agentId}'.", agentId: agentId,
-                taskId: updated.Id, status: updated.Status, previousStatus: previousStatus));
             NotifyTaskChanged(updated);
             return updated;
         }
@@ -240,26 +249,26 @@ public sealed class TaskOrchestrator
     {
         lock (_mutationSync)
         {
-            WorkItem current;
             WorkItem updated;
             lock (_sync)
             {
-                if (!_tasks.TryGetValue(taskId, out current!))
+                if (!_tasks.TryGetValue(taskId, out var current))
                     throw new KeyNotFoundException($"Task '{taskId}' was not found.");
                 updated = TaskStateMachine.Transition(current, next) with
                 {
                     BlockReason = next is WorkItemStatus.Waiting or WorkItemStatus.NeedsApproval
                         or WorkItemStatus.Failed ? reason : null,
                     ResultSummary = next == WorkItemStatus.Succeeded
-                        ? resultSummary ?? current.ResultSummary
-                        : current.ResultSummary
+                        ? resultSummary ?? current.ResultSummary : current.ResultSummary
                 };
+                var changedEvent = UltronEvent.Create(UltronEventType.TaskStatusChanged,
+                    $"Task '{updated.Title}' changed from {current.Status} to {updated.Status}.",
+                    agentId: updated.AssignedAgentId, taskId: updated.Id,
+                    status: updated.Status, previousStatus: current.Status);
+                _persistence?.Commit([updated], [changedEvent]);
                 _tasks[taskId] = updated;
+                PublishSafely(changedEvent);
             }
-            PublishSafely(UltronEvent.Create(UltronEventType.TaskStatusChanged,
-                $"Task '{updated.Title}' changed from {current.Status} to {updated.Status}.",
-                agentId: updated.AssignedAgentId, taskId: updated.Id,
-                status: updated.Status, previousStatus: current.Status));
             NotifyTaskChanged(updated);
             return updated;
         }
