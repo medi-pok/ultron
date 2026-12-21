@@ -16,6 +16,7 @@ namespace Ultron.Application.Ports
     public interface ITaskEventStore
     {
         Task<WorkItem?> GetAsync(Guid taskId, CancellationToken cancellationToken);
+        Task<IReadOnlyList<WorkItem>> ListRecoverableAsync(int limit, CancellationToken cancellationToken);
         Task SaveAndAppendAsync(WorkItem task, ApplicationEvent item, CancellationToken cancellationToken);
         Task<IReadOnlyList<ApplicationEvent>> ReadAfterAsync(long sequence, int limit, CancellationToken cancellationToken);
     }
