@@ -172,9 +172,13 @@ BEGIN SELECT RAISE(ABORT, 'forced task failure'); END;";
             await second.InitializeAsync(CancellationToken.None);
 
             var tasks = new[] { CreateTask(), CreateTask(), CreateTask(), CreateTask() };
-            var writes = Array.ConvertAll(tasks, (task, index) =>
-                (index % 2 == 0 ? first : second).SaveAndAppendAsync(
-                    task, CreateEvent(task, "task.submitted"), CancellationToken.None));
+            var writes = new Task[tasks.Length];
+            for (var index = 0; index < tasks.Length; index++)
+            {
+                var store = index % 2 == 0 ? first : second;
+                writes[index] = store.SaveAndAppendAsync(
+                    tasks[index], CreateEvent(tasks[index], "task.submitted"), CancellationToken.None);
+            }
 
             await Task.WhenAll(writes);
 
