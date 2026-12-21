@@ -29,4 +29,39 @@ public sealed class TaskStateMachineTests
         var running = TaskStateMachine.Transition(assigned, WorkItemStatus.Running);
         Assert.Equal(1, running.Attempt);
     }
+    [Fact]
+    public void CoreStatusMappingMatchesDomainTransitionsWithoutOrdinalCasts()
+    {
+        var cases = new[]
+        {
+            (WorkItemStatus.Queued, WorkItemStatus.Assigned),
+            (WorkItemStatus.Planned, WorkItemStatus.Assigned),
+            (WorkItemStatus.Assigned, WorkItemStatus.Running),
+            (WorkItemStatus.Running, WorkItemStatus.Succeeded),
+            (WorkItemStatus.Waiting, WorkItemStatus.Assigned),
+            (WorkItemStatus.NeedsApproval, WorkItemStatus.Assigned),
+            (WorkItemStatus.Failed, WorkItemStatus.Queued),
+            (WorkItemStatus.Assigned, WorkItemStatus.Waiting),
+            (WorkItemStatus.Running, WorkItemStatus.Failed),
+            (WorkItemStatus.Running, WorkItemStatus.Cancelled)
+        };
+
+        foreach (var (current, next) in cases)
+        {
+            Assert.True(TaskStateMachine.CanTransition(current, next));
+            var item = new WorkItem(
+                Guid.NewGuid(), "Mapping", "Mapping test", "tests",
+                DateTimeOffset.UtcNow, Status: current);
+            var transitioned = TaskStateMachine.Transition(item, next);
+            Assert.Equal(next, transitioned.Status);
+        }
+    }
+
+    [Fact]
+    public void UnknownCoreStatusIsRejectedRatherThanSilentlyCast()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            TaskStateMachine.CanTransition((WorkItemStatus)999, WorkItemStatus.Assigned));
+    }
+
 }
