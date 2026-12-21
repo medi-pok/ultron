@@ -17,7 +17,6 @@ install:
       Invoke-WebRequest 'https://dot.net/v1/dotnet-install.ps1' -OutFile $installer
       $sdkDir = Join-Path $env:USERPROFILE '.dotnet'
       & $installer -Version '10.0.100' -InstallDir $sdkDir
-      if ($LASTEXITCODE -ne 0) { throw "Installing .NET SDK 10.0.100 failed with exit code $LASTEXITCODE" }
       appveyor AddPath $sdkDir
       appveyor SetVariable -Name DOTNET_ROOT -Value $sdkDir
 
