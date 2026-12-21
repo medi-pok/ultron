@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Ultron.Application.Ports;
@@ -17,8 +17,83 @@ namespace Ultron.Application.Orchestration
         private readonly IAgentCapabilityDirectory _agents;
         private readonly IWorkItemExecutor _executor;
         private readonly IClock _clock;
-        private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _taskGates =
-            new ConcurrentDictionary<Guid, SemaphoreSlim>();
+        private readonly object _taskGatesSync = new object();
+        private readonly Dictionary<Guid, TaskGate> _taskGates = new Dictionary<Guid, TaskGate>();
+
+        private sealed class TaskGate
+        {
+            public readonly SemaphoreSlim Semaphore = new SemaphoreSlim(1, 1);
+            public int References;
+        }
+
+        private sealed class TaskGateLease : IDisposable
+        {
+            private readonly TaskOrchestrationService _owner;
+            private readonly Guid _taskId;
+            private readonly TaskGate _gate;
+            private int _disposed;
+
+            public TaskGateLease(TaskOrchestrationService owner, Guid taskId, TaskGate gate)
+            {
+                _owner = owner;
+                _taskId = taskId;
+                _gate = gate;
+            }
+
+            public void Dispose()
+            {
+                if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0)
+                    return;
+
+                _gate.Semaphore.Release();
+                lock (_owner._taskGatesSync)
+                {
+                    _gate.References--;
+                    if (_gate.References == 0 &&
+                        _owner._taskGates.TryGetValue(_taskId, out var current) &&
+                        ReferenceEquals(current, _gate))
+                    {
+                        _owner._taskGates.Remove(_taskId);
+                        _gate.Semaphore.Dispose();
+                    }
+                }
+            }
+        }
+
+        private async Task<TaskGateLease> AcquireTaskGateAsync(Guid taskId, CancellationToken token)
+        {
+            TaskGate gate;
+            lock (_taskGatesSync)
+            {
+                if (!_taskGates.TryGetValue(taskId, out gate!))
+                {
+                    gate = new TaskGate();
+                    _taskGates.Add(taskId, gate);
+                }
+                gate.References++;
+            }
+
+            try
+            {
+                await gate.Semaphore.WaitAsync(token).ConfigureAwait(false);
+                return new TaskGateLease(this, taskId, gate);
+            }
+            catch
+            {
+                lock (_taskGatesSync)
+                {
+                    gate.References--;
+                    if (gate.References == 0 &&
+                        _taskGates.TryGetValue(taskId, out var current) &&
+                        ReferenceEquals(current, gate))
+                    {
+                        _taskGates.Remove(taskId);
+                        gate.Semaphore.Dispose();
+                    }
+                }
+                throw;
+            }
+        }
 
         public TaskOrchestrationService(
             ITaskEventStore store,
@@ -49,9 +124,8 @@ namespace Ultron.Application.Orchestration
                 throw new ArgumentException("Agent ID is required.", nameof(agentId));
 
             await RequireTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
-            var gate = _taskGates.GetOrAdd(taskId, _ => new SemaphoreSlim(1, 1));
-            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
+            using (await AcquireTaskGateAsync(taskId, cancellationToken).ConfigureAwait(false))
+            {
             {
                 var current = await RequireTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
                 var agent = await RequireAgentAsync(agentId.Trim(), cancellationToken).ConfigureAwait(false);
@@ -64,18 +138,14 @@ namespace Ultron.Application.Orchestration
                 await PersistAsync("task.assigned", assigned, cancellationToken).ConfigureAwait(false);
                 return assigned;
             }
-            finally
-            {
-                gate.Release();
             }
         }
 
         public async Task<WorkItem> ExecuteAsync(Guid taskId, CancellationToken cancellationToken)
         {
             await RequireTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
-            var gate = _taskGates.GetOrAdd(taskId, _ => new SemaphoreSlim(1, 1));
-            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
+            using (await AcquireTaskGateAsync(taskId, cancellationToken).ConfigureAwait(false))
+            {
             {
                 var current = await RequireTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
                 if (current.Status != WorkItemStatus.Assigned || string.IsNullOrWhiteSpace(current.AssignedAgentId))
@@ -126,9 +196,6 @@ namespace Ultron.Application.Orchestration
                     CancellationToken.None).ConfigureAwait(false);
                 return final;
             }
-            finally
-            {
-                gate.Release();
             }
         }
 
