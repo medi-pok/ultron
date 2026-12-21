@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
+using System.Text;
 using Microsoft.Data.Sqlite;
 using Ultron.Core.Events;
 using Ultron.Core.Persistence;
@@ -173,7 +173,29 @@ VALUES($id,$type,$time,$payload);";
         ",\"previousStatus\":" + (item.PreviousStatus.HasValue ? "\"" + item.PreviousStatus.Value + "\"" : "null") + "}";
 
     private static string NullableString(string? value) => value is null ? "null" : "\"" + Escape(value) + "\"";
-    private static string Escape(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"")
-        .Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t");
+    private static string Escape(string value)
+    {
+        var builder = new StringBuilder(value.Length);
+        foreach (var character in value)
+        {
+            switch (character)
+            {
+                case '\\': builder.Append("\\\\"); break;
+                case '"': builder.Append("\\\""); break;
+                case '\b': builder.Append("\\b"); break;
+                case '\f': builder.Append("\\f"); break;
+                case '\n': builder.Append("\\n"); break;
+                case '\r': builder.Append("\\r"); break;
+                case '\t': builder.Append("\\t"); break;
+                default:
+                    if (character < ' ')
+                        builder.Append("\\u").Append(((int)character).ToString("x4", CultureInfo.InvariantCulture));
+                    else
+                        builder.Append(character);
+                    break;
+            }
+        }
+        return builder.ToString();
+    }
 }
 }
