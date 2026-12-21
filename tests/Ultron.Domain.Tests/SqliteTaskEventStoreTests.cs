@@ -145,7 +145,7 @@ BEGIN SELECT RAISE(ABORT, 'forced task failure'); END;";
 
         private static ApplicationEvent CreateEvent(WorkItem task, string eventType)
         {
-            var payload = "{\\"taskId\\":\\"" + task.Id.ToString("D") + "\\",\\"status\\":\\"" + task.Status + "\\"}";
+            var payload = "{\"taskId\":\"" + task.Id.ToString("D") + "\",\"status\":\"" + task.Status + "\"}";
             return new ApplicationEvent(0, Guid.NewGuid(), eventType, DateTimeOffset.UtcNow, payload);
         }
     }
