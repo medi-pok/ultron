@@ -2,7 +2,7 @@ name: Core CI
 
 on:
   push:
-    branches: [ main, rewrite/unity-6-migration, fix/transactional-task-event-store ]
+    branches: [ main, rewrite/unity-6-migration, fix/transactional-task-event-store, fix/desktop-persistent-orchestration ]
   pull_request:
     branches: [ main, rewrite/unity-6-migration ]
 

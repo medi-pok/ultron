@@ -11,6 +11,7 @@ on:
       - rewrite/unity-6-migration
       - feat/ultron-command-center-ui
       - fix/transactional-task-event-store
+      - fix/desktop-persistent-orchestration
   workflow_dispatch:
 
 permissions:
