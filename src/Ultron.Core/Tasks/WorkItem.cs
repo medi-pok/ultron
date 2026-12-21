@@ -44,7 +44,7 @@ public sealed record WorkItem(
     {
         var domain = Ultron.Domain.Tasks.WorkItem.Create(title, description, createdBy);
         return new WorkItem(domain.Id, domain.Title, domain.Description, domain.CreatedBy,
-            domain.CreatedAt, domain.AssignedAgentId, (WorkItemStatus)(int)domain.Status,
+            domain.CreatedAt, domain.AssignedAgentId, WorkItemCompatibility.ToCore(domain.Status),
             domain.Attempt, domain.ResultSummary, domain.BlockReason,
             domain.ParentTaskId, domain.DelegationDepth);
     }
