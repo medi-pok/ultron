@@ -1,3 +1,4 @@
+using System.Linq;
 using Ultron.Core.Agents;
 using Ultron.Core.Events;
 using Ultron.Core.Tasks;
