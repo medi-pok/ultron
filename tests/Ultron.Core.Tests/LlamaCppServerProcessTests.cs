@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Linq;
 using Ultron.Inference.LlamaCpp;
 using Xunit;
@@ -46,6 +48,19 @@ public sealed class LlamaCppServerProcessTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             LlamaCppServerProcess.CreateStartInfo(
                 fixture.ExecutablePath, fixture.ModelPath, 8080, contextSize));
+    }
+
+    [Fact]
+    public void StartupRejectsAnAlreadyOccupiedLoopbackPort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            LlamaCppServerProcess.EnsurePortAvailable(port));
+
+        Assert.Contains("already in use", exception.Message);
     }
 
     [Fact]
