@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -49,6 +51,7 @@ public sealed class LlamaCppServerProcess : IDisposable, IAsyncDisposable
 
         cancellationToken.ThrowIfCancellationRequested();
 
+        EnsurePortAvailable(port);
         var process = new Process { StartInfo = startInfo };
         try
         {
@@ -144,6 +147,26 @@ public sealed class LlamaCppServerProcess : IDisposable, IAsyncDisposable
         startInfo.ArgumentList.Add("--ctx-size");
         startInfo.ArgumentList.Add(contextSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
         return startInfo;
+    }
+
+    internal static void EnsurePortAvailable(int port)
+    {
+        if (port is < 1024 or > 65535)
+            throw new ArgumentOutOfRangeException(nameof(port));
+
+        try
+        {
+            using var listener = new TcpListener(IPAddress.Loopback, port);
+            listener.Server.ExclusiveAddressUse = true;
+            listener.Start();
+            listener.Stop();
+        }
+        catch (SocketException exception)
+        {
+            throw new InvalidOperationException(
+                "The configured local llama.cpp port is already in use. Choose a free loopback port.",
+                exception);
+        }
     }
 
     public void Dispose()
