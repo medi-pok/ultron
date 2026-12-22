@@ -124,9 +124,19 @@ public partial class Main : Control
 
         BuildInterface();
         AddActivity("Command center initialized. Six registered specialist profiles are available.");
-        AddActivity(_inferenceProvider is null
-            ? "Local inference is not configured. Task requests will remain visibly waiting."
-            : "A loopback llama.cpp endpoint is configured. Connectivity is verified only when a task runs.");
+        if (_inferenceProvider is null)
+        {
+            AddActivity("Local inference is not configured. Task requests will remain visibly waiting.");
+        }
+        else if (_inferenceProvider is ManagedLlamaCppInferenceProvider managedProvider)
+        {
+            AddActivity("Starting the local llama.cpp server. Waiting for its loopback health check.");
+            _ = StartLocalInferenceAsync(managedProvider);
+        }
+        else
+        {
+            AddActivity("A loopback llama.cpp endpoint is configured. Connectivity is verified only when a task runs.");
+        }
         _uiReady = true;
         RefreshInterface();
     }
@@ -160,6 +170,27 @@ public partial class Main : Control
 
     private static IInferenceProvider? CreateInferenceProvider()
     {
+        var executablePath = System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_SERVER");
+        var modelPath = System.Environment.GetEnvironmentVariable("ULTRON_GGUF_MODEL");
+        if (!string.IsNullOrWhiteSpace(executablePath)
+            && !string.IsNullOrWhiteSpace(modelPath))
+        {
+            var portValue = System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_PORT");
+            var contextValue = System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_CONTEXT");
+            var port = int.TryParse(portValue, out var configuredPort) ? configuredPort : 8080;
+            var contextSize = int.TryParse(contextValue, out var configuredContext) ? configuredContext : 4096;
+            try
+            {
+                return new ManagedLlamaCppInferenceProvider(
+                    executablePath, modelPath, port, contextSize);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
+
+        // Compatibility path for an already-running local llama.cpp server.
         var endpoint = System.Environment.GetEnvironmentVariable("ULTRON_LLAMACPP_URL");
         if (string.IsNullOrWhiteSpace(endpoint)
             || !Uri.TryCreate(endpoint, UriKind.Absolute, out var serverUri)
@@ -181,6 +212,26 @@ public partial class Main : Control
         {
             return null;
         }
+    }
+
+    private async Task StartLocalInferenceAsync(ManagedLlamaCppInferenceProvider provider)
+    {
+        try
+        {
+            await provider.StartAsync();
+            AddActivity("Local llama.cpp server is healthy on loopback. Inference is ready.");
+        }
+        catch (OperationCanceledException)
+        {
+            AddActivity("Local llama.cpp startup was cancelled.");
+        }
+        catch (Exception)
+        {
+            AddActivity("Local llama.cpp startup failed. Check the configured executable, GGUF model and local diagnostics.");
+        }
+
+        if (IsInsideTree())
+            CallDeferred(nameof(RefreshInterface));
     }
 
     private static IReadOnlyList<IAgentTaskHandler> CreateSpecialistHandlers(IInferenceProvider? provider) =>
