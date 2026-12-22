@@ -53,6 +53,7 @@ public partial class Main : Control
     private readonly TaskOrchestrator _orchestrator;
     private readonly AutonomyPolicy _policy = new();
     private readonly ExecutionControl _executionControl = new();
+    private readonly CancellationTokenSource _lifetimeCancellation = new();
     private readonly IInferenceProvider? _inferenceProvider;
     private readonly TaskExecutionEngine _executionEngine;
     private readonly DirectorDelegationService? _directorDelegationService;
@@ -155,6 +156,7 @@ public partial class Main : Control
 
     public override void _ExitTree()
     {
+        _lifetimeCancellation.Cancel();
         _executionControl.EmergencyStop();
         foreach (var pair in _taskCancellations.ToArray())
         {
@@ -218,7 +220,7 @@ public partial class Main : Control
     {
         try
         {
-            await provider.StartAsync();
+            await provider.StartAsync(_lifetimeCancellation.Token);
             AddActivity("Local llama.cpp server is healthy on loopback. Inference is ready.");
         }
         catch (OperationCanceledException)
