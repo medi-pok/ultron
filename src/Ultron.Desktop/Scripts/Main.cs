@@ -78,6 +78,8 @@ public partial class Main : Control
     private Label _headerStatus = null!;
     private Label _modelSummary = null!;
     private double _refreshElapsed;
+    private volatile bool _inferenceReady;
+    private volatile bool _inferenceFailed;
     private bool _uiReady;
     private bool _uiDirty = true;
 
@@ -221,14 +223,18 @@ public partial class Main : Control
         try
         {
             await provider.StartAsync(_lifetimeCancellation.Token);
+            _inferenceReady = true;
             AddActivity("Local llama.cpp server is healthy on loopback. Inference is ready.");
         }
         catch (OperationCanceledException)
         {
+            _inferenceReady = false;
             AddActivity("Local llama.cpp startup was cancelled.");
         }
         catch (Exception)
         {
+            _inferenceReady = false;
+            _inferenceFailed = true;
             AddActivity("Local llama.cpp startup failed. Check the configured executable, GGUF model and local diagnostics.");
         }
 
@@ -844,8 +850,9 @@ public partial class Main : Control
             }
         }
 
-        var modelLabel = _inferenceProvider is null ? "NOT CONFIGURED" : "ENDPOINT CONFIGURED";
-        var modelColor = _inferenceProvider is null ? Amber : Accent;
+        var modelLabel = GetModelStatus();
+        var modelColor = _inferenceProvider is null || _inferenceFailed ? Amber
+            : _inferenceReady ? Green : Accent;
         if (_modelSummary is not null)
         {
             _modelSummary.Text = modelLabel;
@@ -870,6 +877,24 @@ public partial class Main : Control
         if (_executionControl.IsEmergencyStopped)
             _emergencyStopButton.Text = "STOP LATCHED";
         _uiDirty = false;
+    }
+
+    private string GetModelStatus()
+    {
+        if (_inferenceProvider is null)
+            return "NOT CONFIGURED";
+        if (_inferenceProvider is ManagedLlamaCppInferenceProvider)
+        {
+            if (_inferenceReady)
+                return "READY · LOOPBACK HEALTH CHECK PASSED";
+            if (_inferenceFailed)
+                return "START FAILED · CHECK LOCAL CONFIGURATION";
+            if (_lifetimeCancellation.IsCancellationRequested)
+                return "STOPPED";
+            return "STARTING · HEALTH CHECK PENDING";
+        }
+
+        return "ENDPOINT CONFIGURED · NOT YET VERIFIED";
     }
 
     private void PopulateTaskList(TaskListView view, IReadOnlyCollection<WorkItem> allTasks)
