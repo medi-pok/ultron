@@ -230,8 +230,7 @@ public partial class Main : Control
             AddActivity("Local llama.cpp startup failed. Check the configured executable, GGUF model and local diagnostics.");
         }
 
-        if (IsInsideTree())
-            CallDeferred(nameof(RefreshInterface));
+        // Activity is queued and consumed by Godot's main-thread _Process loop.
     }
 
     private static IReadOnlyList<IAgentTaskHandler> CreateSpecialistHandlers(IInferenceProvider? provider) =>
