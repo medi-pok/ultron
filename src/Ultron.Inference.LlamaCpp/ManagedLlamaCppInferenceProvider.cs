@@ -19,7 +19,7 @@ public sealed class ManagedLlamaCppInferenceProvider : IInferenceProvider, IDisp
     private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
     private LlamaCppServerProcess? _process;
     private LlamaCppServerProvider? _provider;
-    private bool _disposed;
+    private int _disposeState;
 
     public ManagedLlamaCppInferenceProvider(
         string executablePath,
@@ -41,7 +41,7 @@ public sealed class ManagedLlamaCppInferenceProvider : IInferenceProvider, IDisp
 
     public string ProviderId => "llama.cpp-managed-local";
 
-    public bool IsRunning => !_disposed && _process != null && _process.IsRunning;
+    public bool IsRunning => Volatile.Read(ref _disposeState) == 0 && _process != null && _process.IsRunning;
 
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
@@ -94,30 +94,27 @@ public sealed class ManagedLlamaCppInferenceProvider : IInferenceProvider, IDisp
 
     public void Dispose()
     {
-        if (_disposed)
+        if (Interlocked.Exchange(ref _disposeState, 1) != 0)
             return;
 
         _gate.Wait();
         try
         {
-            if (_disposed)
-                return;
             _provider?.Dispose();
             _process?.Dispose();
             _provider = null;
             _process = null;
-            _disposed = true;
         }
         finally
         {
             _gate.Release();
+            _gate.Dispose();
         }
-        _gate.Dispose();
     }
 
     private void ThrowIfDisposed()
     {
-        if (_disposed)
+        if (Volatile.Read(ref _disposeState) != 0)
             throw new ObjectDisposedException(nameof(ManagedLlamaCppInferenceProvider));
     }
 }
