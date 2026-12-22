@@ -39,6 +39,8 @@
 
 ## Phase 2 — SQLite event journal
 
+**Sequencing clarification:** SQLite adapters and task-mutation persistence are already present in this branch, and the desktop currently constructs the task-mutation adapter. This is existing code, not evidence that the full event-journal/recovery gate is complete. Retain the existing task persistence while Phase 1 is repaired and verified; do not expand or claim event-journal completion until the real local-inference gate and Windows export gate pass.
+
 1. Select one canonical runtime persistence composition and database path.
 2. Add explicit schema versioning/migrations and transaction boundaries.
 3. Persist task mutation and matching event in the same transaction.
@@ -97,7 +99,7 @@
 ## Current known constraints
 
 - The existing llama.cpp adapter sends OpenAI-compatible requests to a loopback endpoint but does not start the server or load model weights.
-- SQLite adapters exist, but full runtime composition and durable restart/recovery are not yet proven.
+- SQLite task-mutation and event-journal adapters exist; task mutation persistence is constructed by the desktop, but full event-journal composition, atomic task/event writes, and durable restart/recovery are not yet proven.
 - A central authorization service exists in source; full production wiring and bypass-resistance still require verification.
 - The desktop currently subscribes to the legacy task-changed callback; versioned event delivery is not yet its authoritative UI feed.
 - Current CI evidence proves Core/Domain tests and Godot headless/export smoke tests, not real GGUF inference, full Windows GUI acceptance, or a packaged ZIP.
