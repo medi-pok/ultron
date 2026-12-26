@@ -134,7 +134,11 @@ public sealed class TaskExecutionEngine
             }
             catch (OperationCanceledException) when (executionToken.IsCancellationRequested)
             {
-                return _orchestrator.Transition(taskId, WorkItemStatus.Cancelled);
+                return _executionControl.IsEmergencyStopped
+                    ? _orchestrator.Transition(
+                        taskId, WorkItemStatus.Waiting,
+                        "Execution was interrupted by emergency stop or application shutdown. Review before retrying.")
+                    : _orchestrator.Transition(taskId, WorkItemStatus.Cancelled);
             }
             catch (Exception)
             {
@@ -148,9 +152,14 @@ public sealed class TaskExecutionEngine
             // Cancellation while queued for a bounded execution slot must not leave
             // the task permanently Assigned.
             var current = _orchestrator.GetTask(taskId);
-            return current.Status is WorkItemStatus.Assigned or WorkItemStatus.Running
-                ? _orchestrator.Transition(taskId, WorkItemStatus.Cancelled)
-                : current;
+            if (current.Status is not (WorkItemStatus.Assigned or WorkItemStatus.Running))
+                return current;
+
+            return _executionControl.IsEmergencyStopped
+                ? _orchestrator.Transition(
+                    taskId, WorkItemStatus.Waiting,
+                    "Execution was interrupted by emergency stop or application shutdown. Review before retrying.")
+                : _orchestrator.Transition(taskId, WorkItemStatus.Cancelled);
         }
         finally
         {
