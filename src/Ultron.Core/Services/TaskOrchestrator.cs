@@ -36,11 +36,14 @@ public sealed class TaskOrchestrator
             // Interrupted execution is never resumed automatically. Require an explicit
             // operator retry after restart by returning active work to the review queue.
             var recovered = _tasks.Values
-                .Where(task => task.Status is WorkItemStatus.Assigned or WorkItemStatus.Running)
+                .Where(task => task.Status is WorkItemStatus.Queued or WorkItemStatus.Planned
+                    or WorkItemStatus.Assigned or WorkItemStatus.Running)
                 .Select(task => task with
                 {
                     Status = WorkItemStatus.Waiting,
-                    BlockReason = "Interrupted by application shutdown or crash. Review before retrying."
+                    BlockReason = task.Status is WorkItemStatus.Queued or WorkItemStatus.Planned
+                        ? "Task was not assigned before the previous session ended. Review and assign it before execution."
+                        : "Interrupted by application shutdown or crash. Review before retrying."
                 }).ToArray();
             if (recovered.Length > 0)
             {
