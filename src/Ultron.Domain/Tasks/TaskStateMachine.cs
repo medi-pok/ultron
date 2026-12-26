@@ -13,7 +13,7 @@ namespace Ultron.Domain.Tasks
                 { WorkItemStatus.Assigned, new[] { WorkItemStatus.Running, WorkItemStatus.Waiting, WorkItemStatus.NeedsApproval, WorkItemStatus.Cancelled } },
                 { WorkItemStatus.Running, new[] { WorkItemStatus.Waiting, WorkItemStatus.NeedsApproval, WorkItemStatus.Succeeded, WorkItemStatus.Failed, WorkItemStatus.Cancelled } },
                 { WorkItemStatus.Waiting, new[] { WorkItemStatus.Assigned, WorkItemStatus.Running, WorkItemStatus.NeedsApproval, WorkItemStatus.Failed, WorkItemStatus.Cancelled } },
-                { WorkItemStatus.NeedsApproval, new[] { WorkItemStatus.Assigned, WorkItemStatus.Cancelled } },
+                { WorkItemStatus.NeedsApproval, new[] { WorkItemStatus.Assigned, WorkItemStatus.Waiting, WorkItemStatus.Cancelled } },
                 { WorkItemStatus.Failed, new[] { WorkItemStatus.Queued, WorkItemStatus.Cancelled } },
                 { WorkItemStatus.Succeeded, new WorkItemStatus[0] },
                 { WorkItemStatus.Cancelled, new WorkItemStatus[0] }
