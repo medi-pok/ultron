@@ -51,6 +51,7 @@ public partial class Main : Control
     private static readonly Color Red = new("#ff7185");
 
     private readonly TaskOrchestrator _orchestrator;
+    private readonly SqliteCoreTaskMutationPersistence _taskPersistence;
     private readonly AutonomyPolicy _policy = new();
     private readonly ExecutionControl _executionControl = new();
     private readonly CancellationTokenSource _lifetimeCancellation = new();
@@ -86,9 +87,10 @@ public partial class Main : Control
     public Main()
     {
         var databasePath = System.IO.Path.Combine(OS.GetUserDataDir(), "ultron.db");
+        _taskPersistence = new SqliteCoreTaskMutationPersistence(databasePath);
         _orchestrator = new TaskOrchestrator(
             events: null,
-            persistence: new SqliteCoreTaskMutationPersistence(databasePath));
+            persistence: _taskPersistence);
         _inferenceProvider = CreateInferenceProvider();
         _executionEngine = new TaskExecutionEngine(
             _orchestrator,
@@ -117,6 +119,7 @@ public partial class Main : Control
         GetWindow().MinSize = new Vector2I(1120, 720);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _orchestrator.TaskChanged += OnTaskChanged;
+        LoadPersistedActivity();
 
         RegisterAgent("director", "Director", AgentRole.Director);
         RegisterAgent("researcher", "Researcher", AgentRole.Researcher);
@@ -170,6 +173,23 @@ public partial class Main : Control
         _executionControl.Dispose();
         if (_inferenceProvider is IDisposable disposableProvider)
             disposableProvider.Dispose();
+    }
+
+    private void LoadPersistedActivity()
+    {
+        try
+        {
+            foreach (var item in _taskPersistence.ReadRecentEvents(10))
+            {
+                _activityFeed.Enqueue(
+                    $"{item.OccurredAtUtc.ToLocalTime():HH:mm:ss}  {item.Summary}");
+            }
+            _uiDirty = true;
+        }
+        catch (Exception exception)
+        {
+            AddActivity($"Persisted activity history unavailable ({exception.GetType().Name}).");
+        }
     }
 
     private static IInferenceProvider? CreateInferenceProvider()
