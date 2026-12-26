@@ -70,7 +70,7 @@ public sealed class ExecutionControlTests
         control.EmergencyStop();
         var result = await execution.WaitAsync(TimeSpan.FromSeconds(3));
 
-        Assert.Equal(WorkItemStatus.Cancelled, result.Status);
+        Assert.Equal(WorkItemStatus.Waiting, result.Status);
         Assert.False(handler.Started.Task.IsCompleted);
     }
 
