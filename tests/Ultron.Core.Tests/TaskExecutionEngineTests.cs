@@ -96,6 +96,24 @@ public sealed class TaskExecutionEngineTests
     }
 
     [Fact]
+    public async Task EmergencyStopReturnsActiveTaskToOperatorReview()
+    {
+        var orchestrator = CreateOrchestrator(out var task);
+        using var control = new ExecutionControl();
+        var handler = new BlockingHandler(AgentRole.Researcher);
+        var engine = new TaskExecutionEngine(
+            orchestrator, new AutonomyPolicy(), [handler], control);
+
+        var execution = engine.ExecuteAsync(task.Id);
+        await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        control.EmergencyStop();
+        var result = await execution;
+
+        Assert.Equal(WorkItemStatus.Waiting, result.Status);
+        Assert.Contains("emergency stop", result.BlockReason);
+    }
+
+    [Fact]
     public void ConstructorRejectsZeroExecutionCapacity()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -137,5 +155,20 @@ public sealed class TaskExecutionEngineTests
             TaskExecutionContext context,
             CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("test failure");
+    }
+    private sealed class BlockingHandler(AgentRole role) : IAgentTaskHandler
+    {
+        public AgentRole Role { get; } = role;
+        public TaskCompletionSource<bool> Started { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<TaskExecutionResult> ExecuteAsync(
+            TaskExecutionContext context,
+            CancellationToken cancellationToken = default)
+        {
+            Started.TrySetResult(true);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return new TaskExecutionResult(TaskExecutionOutcome.Succeeded, "Unexpected completion.");
+        }
     }
 }
