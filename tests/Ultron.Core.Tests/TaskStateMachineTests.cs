@@ -42,6 +42,7 @@ public sealed class TaskStateMachineTests
             (WorkItemStatus.Running, WorkItemStatus.Succeeded),
             (WorkItemStatus.Waiting, WorkItemStatus.Assigned),
             (WorkItemStatus.NeedsApproval, WorkItemStatus.Assigned),
+            (WorkItemStatus.NeedsApproval, WorkItemStatus.Waiting),
             (WorkItemStatus.Failed, WorkItemStatus.Queued),
             (WorkItemStatus.Assigned, WorkItemStatus.Waiting),
             (WorkItemStatus.Running, WorkItemStatus.Failed),
