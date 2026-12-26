@@ -86,10 +86,19 @@ public sealed class ManagedLlamaCppInferenceProvider : IInferenceProvider, IDisp
         CancellationToken cancellationToken = default)
     {
         await StartAsync(cancellationToken).ConfigureAwait(false);
-        var provider = _provider;
-        if (provider == null)
-            throw new InvalidOperationException("The local inference server did not initialize.");
-        return await provider.GenerateAsync(request, cancellationToken).ConfigureAwait(false);
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            var provider = _provider;
+            if (provider == null)
+                throw new InvalidOperationException("The local inference server did not initialize.");
+            return await provider.GenerateAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public void Dispose()
