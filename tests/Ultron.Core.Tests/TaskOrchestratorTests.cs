@@ -1,4 +1,6 @@
 using Ultron.Core.Agents;
+using Ultron.Core.Events;
+using Ultron.Core.Persistence;
 using Ultron.Core.Services;
 using Ultron.Core.Tasks;
 using Xunit;
@@ -35,6 +37,27 @@ public sealed class TaskOrchestratorTests
     }
 
     [Fact]
+    public void RestartMovesQueuedAndPlannedTasksToOperatorReview()
+    {
+        var queued = WorkItem.Create("Queued", "Not yet assigned.", "user");
+        var planned = WorkItem.Create("Planned", "Awaiting assignment.", "director") with
+        {
+            Status = WorkItemStatus.Planned
+        };
+        var persistence = new SeedPersistence([queued, planned]);
+
+        var orchestrator = new TaskOrchestrator(persistence: persistence);
+
+        Assert.All(orchestrator.Tasks, task =>
+            Assert.Equal(WorkItemStatus.Waiting, task.Status));
+        Assert.Contains("not assigned", orchestrator.GetTask(queued.Id).BlockReason);
+        Assert.Contains("Review", orchestrator.GetTask(planned.Id).BlockReason);
+        Assert.Equal(1, persistence.CommitCount);
+        Assert.Equal(2, persistence.LastCommittedTasks.Count);
+        Assert.Equal(2, persistence.LastCommittedEvents.Count);
+    }
+
+    [Fact]
     public void DuplicateAgentRegistrationIsRejected()
     {
         var orchestrator = new TaskOrchestrator();
@@ -45,5 +68,27 @@ public sealed class TaskOrchestratorTests
         orchestrator.RegisterAgent(agent);
 
         Assert.Throws<InvalidOperationException>(() => orchestrator.RegisterAgent(agent));
+    }
+    private sealed class SeedPersistence(IReadOnlyList<WorkItem> seed) : ITaskMutationPersistence
+    {
+        private readonly List<WorkItem> _tasks = seed.ToList();
+        public int CommitCount { get; private set; }
+        public IReadOnlyList<WorkItem> LastCommittedTasks { get; private set; } = [];
+        public IReadOnlyList<UltronEvent> LastCommittedEvents { get; private set; } = [];
+
+        public IReadOnlyList<WorkItem> LoadAll() => _tasks.ToArray();
+
+        public void Commit(IReadOnlyList<WorkItem> tasks, IReadOnlyList<UltronEvent> events)
+        {
+            CommitCount++;
+            LastCommittedTasks = tasks.ToArray();
+            LastCommittedEvents = events.ToArray();
+            foreach (var task in tasks)
+            {
+                var index = _tasks.FindIndex(existing => existing.Id == task.Id);
+                if (index >= 0) _tasks[index] = task;
+                else _tasks.Add(task);
+            }
+        }
     }
 }
