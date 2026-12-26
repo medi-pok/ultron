@@ -8,8 +8,8 @@ namespace Ultron.Domain.Tasks
         private static readonly IDictionary<WorkItemStatus, WorkItemStatus[]> Allowed =
             new Dictionary<WorkItemStatus, WorkItemStatus[]>
             {
-                { WorkItemStatus.Queued, new[] { WorkItemStatus.Planned, WorkItemStatus.Assigned, WorkItemStatus.Cancelled } },
-                { WorkItemStatus.Planned, new[] { WorkItemStatus.Assigned, WorkItemStatus.Cancelled } },
+                { WorkItemStatus.Queued, new[] { WorkItemStatus.Planned, WorkItemStatus.Assigned, WorkItemStatus.Waiting, WorkItemStatus.Cancelled } },
+                { WorkItemStatus.Planned, new[] { WorkItemStatus.Assigned, WorkItemStatus.Waiting, WorkItemStatus.Cancelled } },
                 { WorkItemStatus.Assigned, new[] { WorkItemStatus.Running, WorkItemStatus.Waiting, WorkItemStatus.NeedsApproval, WorkItemStatus.Cancelled } },
                 { WorkItemStatus.Running, new[] { WorkItemStatus.Waiting, WorkItemStatus.NeedsApproval, WorkItemStatus.Succeeded, WorkItemStatus.Failed, WorkItemStatus.Cancelled } },
                 { WorkItemStatus.Waiting, new[] { WorkItemStatus.Assigned, WorkItemStatus.Running, WorkItemStatus.NeedsApproval, WorkItemStatus.Failed, WorkItemStatus.Cancelled } },
