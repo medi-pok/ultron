@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Ultron.Core.Events;
 using Ultron.Core.Persistence;
@@ -9,6 +10,8 @@ using Ultron.Core.Tasks;
 
 namespace Ultron.Infrastructure.Persistence
 {
+public sealed record PersistedTaskEvent(long Sequence, Guid EventId, string EventType, DateTimeOffset OccurredAtUtc, string Summary);
+
 /// <summary>
 /// Synchronous desktop adapter. Optimistic versions are captured on load and advanced
 /// only after a transaction commits, preventing stale desktop instances from overwriting
@@ -97,6 +100,50 @@ FROM work_items ORDER BY created_at_utc,task_id;";
                 _versions.Add(id, reader.GetInt64(12));
             }
             return tasks.AsReadOnly();
+        }
+    }
+
+    /// <summary>Returns the newest committed audit events in chronological display order.</summary>
+    public IReadOnlyList<PersistedTaskEvent> ReadRecentEvents(int limit)
+    {
+        if (limit < 1 || limit > 1000)
+            throw new ArgumentOutOfRangeException(nameof(limit));
+
+        lock (_sync)
+        {
+            using var connection = new SqliteConnection(_connectionString);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = @"SELECT sequence,event_id,event_type,occurred_at_utc,payload_json
+FROM application_events ORDER BY sequence DESC LIMIT $limit;";
+            command.Parameters.AddWithValue("$limit", limit);
+            using var reader = command.ExecuteReader();
+            var events = new List<PersistedTaskEvent>();
+            while (reader.Read())
+            {
+                var summary = "Persisted event";
+                try
+                {
+                    using var payload = JsonDocument.Parse(reader.GetString(4));
+                    if (payload.RootElement.TryGetProperty("summary", out var value)
+                        && value.ValueKind == JsonValueKind.String)
+                        summary = value.GetString() ?? summary;
+                }
+                catch (JsonException)
+                {
+                    summary = "Persisted event payload could not be decoded.";
+                }
+
+                events.Add(new PersistedTaskEvent(
+                    reader.GetInt64(0),
+                    Guid.Parse(reader.GetString(1)),
+                    reader.GetString(2),
+                    DateTimeOffset.Parse(reader.GetString(3), CultureInfo.InvariantCulture),
+                    summary));
+            }
+
+            events.Reverse();
+            return events.AsReadOnly();
         }
     }
 
