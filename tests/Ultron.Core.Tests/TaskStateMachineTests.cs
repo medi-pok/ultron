@@ -35,6 +35,8 @@ public sealed class TaskStateMachineTests
         var cases = new[]
         {
             (WorkItemStatus.Queued, WorkItemStatus.Assigned),
+            (WorkItemStatus.Queued, WorkItemStatus.Waiting),
+            (WorkItemStatus.Planned, WorkItemStatus.Waiting),
             (WorkItemStatus.Planned, WorkItemStatus.Assigned),
             (WorkItemStatus.Assigned, WorkItemStatus.Running),
             (WorkItemStatus.Running, WorkItemStatus.Succeeded),
