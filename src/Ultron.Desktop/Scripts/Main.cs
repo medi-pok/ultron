@@ -1039,8 +1039,21 @@ public partial class Main : Control
         {
             var current = _orchestrator.GetTask(taskId);
             if (current.Status is WorkItemStatus.Assigned or WorkItemStatus.Running)
-                _orchestrator.Transition(taskId, WorkItemStatus.Cancelled);
-            _pendingActivity.Enqueue("Director task cancellation completed.");
+            {
+                if (_executionControl.IsEmergencyStopped)
+                {
+                    _orchestrator.Transition(
+                        taskId,
+                        WorkItemStatus.Waiting,
+                        "Interrupted by emergency stop. Operator review is required before resuming.");
+                    _pendingActivity.Enqueue("Director task returned to operator review after emergency stop.");
+                }
+                else
+                {
+                    _orchestrator.Transition(taskId, WorkItemStatus.Cancelled);
+                    _pendingActivity.Enqueue("Director task cancellation completed.");
+                }
+            }
         }
         catch (Exception exception)
         {
@@ -1086,11 +1099,20 @@ public partial class Main : Control
 
         foreach (var task in _orchestrator.Tasks.Where(item => IsUnresolved(item.Status)))
         {
-            if (task.Status is WorkItemStatus.Assigned or WorkItemStatus.Running)
+            if (task.Status == WorkItemStatus.Waiting)
                 continue;
 
-            try { _orchestrator.Transition(task.Id, WorkItemStatus.Cancelled); }
-            catch (InvalidOperationException) { }
+            try
+            {
+                _orchestrator.Transition(
+                    task.Id,
+                    WorkItemStatus.Waiting,
+                    "Paused by emergency stop. Operator review is required before resuming.");
+            }
+            catch (InvalidOperationException)
+            {
+                // A concurrent completion may have made this task terminal.
+            }
         }
 
         AddActivity("EMERGENCY STOP activated by operator.");
