@@ -33,7 +33,7 @@ public sealed class ExecutionControlTests
     }
 
     [Fact]
-    public async Task EmergencyStopCancelsRunningHandlerAndLatchesControl()
+    public async Task EmergencyStopReturnsRunningHandlerToReviewAndLatchesControl()
     {
         using var control = new ExecutionControl();
         var orchestrator = CreateAssignedTask(out var task);
@@ -47,7 +47,8 @@ public sealed class ExecutionControlTests
         control.EmergencyStop();
         var result = await execution.WaitAsync(TimeSpan.FromSeconds(3));
 
-        Assert.Equal(WorkItemStatus.Cancelled, result.Status);
+        Assert.Equal(WorkItemStatus.Waiting, result.Status);
+        Assert.Contains("emergency stop", result.BlockReason);
         Assert.True(control.IsEmergencyStopped);
         Assert.False(control.IsPaused);
 
@@ -56,7 +57,7 @@ public sealed class ExecutionControlTests
     }
 
     [Fact]
-    public async Task EmergencyStopCancelsTasksWaitingForDispatch()
+    public async Task EmergencyStopReturnsDispatchWaiterToReview()
     {
         using var control = new ExecutionControl();
         control.Pause();
