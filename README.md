@@ -6,17 +6,14 @@
 
 ## Current development status
 
-The active development branch is `rewrite/unity-6-migration`. It is an architecture and compatibility-audit branch with a Unity project shell, **not yet a completed Unity runtime or release candidate**.
+The active implementation is the **Godot 4.8 .NET (Mono) desktop application** on `fix/desktop-persistent-orchestration`. Unity migration is deferred; the existing Unity project shell and migration documents are retained as exploratory work, not as the active runtime target.
 
-- Existing desktop application in this repository is still **Godot 4.8 .NET (Mono)**.
-- Existing Core and llama.cpp adapter still target **.NET 10**.
-- The migration target is **Unity 6.7 LTS, Editor 6000.7.x**, using the stable Mono backend.
-- A Unity 6.7 project shell exists at `Unity/ULTRON.Unity`, pinned to Editor `6000.7.1f1`. Portable Domain/Application assemblies target `netstandard2.1` / C# 9 and are staged by CI; this is not yet an Editor compile or player build.
-- Core CI run [50614004880](https://github.com/medi-pok/ultron/actions/runs/50614004880) passed **55 Core tests and 25 portable tests**, with zero failures or skips.
-- Unity Portable Integration run [50614004777](https://github.com/medi-pok/ultron/actions/runs/50614004777) passed assembly build/staging and bootstrap-reference checks.
-- Unity Windows Player preflight run [50614004850](https://github.com/medi-pok/ultron/actions/runs/50614004850) passed, but the Unity player build/upload steps were skipped because `UNITY_LICENSE` was not configured. No Unity Editor compile, Windows player launch or GUI acceptance is verified.
+- The desktop, Core and llama.cpp adapter currently target **.NET 10**.
+- Domain and Application contracts target **.NET Standard 2.1 / C# 9**.
+- The latest verified Godot/Windows validation run is [51158356870](https://github.com/medi-pok/ultron/actions/runs/51158356870); Core CI is [51158356713](https://github.com/medi-pok/ultron/actions/runs/51158356713). Both passed on commit `69a8f527`; subsequent changes require fresh CI.
+- Windows graphical acceptance and real GGUF inference on the user's PC remain unverified.
 
-See [the Unity migration plan](docs/UNITY_MIGRATION_PLAN.md) and [the compatibility audit](docs/UNITY_COMPATIBILITY_AUDIT.md) for the current blockers and acceptance gates.
+See [the implementation plan](docs/IMPLEMENTATION_PLAN_2026-12-22.md) for active sequencing and acceptance gates.
 
 ## Product vision
 
@@ -47,7 +44,7 @@ The intended desktop sections are Overview, World, Agents, Tasks, Models, Activi
 - `src/Ultron.Core` — existing .NET 10 engine-independent agent, task, execution, policy and event contracts.
 - `src/Ultron.Inference.LlamaCpp` — local llama.cpp OpenAI-compatible HTTP adapter.
 - `src/Ultron.Desktop` — existing Godot .NET desktop UI and isometric office prototype.
-- `Unity/ULTRON.Unity` — Unity 6.7 project shell and bootstrap; real runtime composition is not wired.
+- `Unity/ULTRON.Unity` — deferred Unity 6.7 exploration shell; not the active desktop runtime.
 - `tests/Ultron.Core.Tests` — Core and inference-adapter unit tests.
 - `config` — example configuration template (not currently loaded by the desktop application).
 - `docs` — architecture, migration, compatibility, quality gates and roadmap.
@@ -89,8 +86,8 @@ These are source-level statements. They do not imply every feature has been vali
 
 ## Not yet implemented or not yet verified
 
-- Unity 6.7 Editor compilation, Windows player build/launch and runtime composition (the project shell and portable assembly staging exist, but the license-gated player build has not run).
-- A durable SQLite store, schema migrations, persistent memory and retrieval with provenance.
+- Unity 6.7 Editor compilation, Windows player build/launch and runtime composition (Unity migration is deferred; the shell is not an active release target).
+- Durable event replay, schema-versioned migrations, persistent agent memory and retrieval with provenance. The existing Godot runtime does persist task snapshots and corresponding task audit events transactionally in SQLite; this is not yet a complete replayable event store.
 - Production tool adapters with capability-based allowlists, approval records and enforced workspace boundaries.
 - Independent worker processes, authenticated cross-process event transport and durable event replay.
 - Real task-event-driven persona navigation and collaboration in the desktop world.
