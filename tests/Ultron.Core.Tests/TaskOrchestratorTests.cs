@@ -46,7 +46,7 @@ public sealed class TaskOrchestratorTests
         };
         var persistence = new SeedPersistence([queued, planned]);
 
-        var orchestrator = new TaskOrchestrator(persistence: persistence);
+        var orchestrator = new TaskOrchestrator(events: null, persistence: persistence);
 
         Assert.All(orchestrator.Tasks, task =>
             Assert.Equal(WorkItemStatus.Waiting, task.Status));
