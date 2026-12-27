@@ -38,36 +38,89 @@ public sealed class SqliteCoreTaskMutationPersistence : ITaskMutationPersistence
         Initialize();
     }
 
+    private const int CurrentSchemaVersion = 1;
+
     private void Initialize()
     {
         using var connection = new SqliteConnection(_connectionString);
         connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = @"PRAGMA journal_mode=WAL;
-PRAGMA foreign_keys=ON;
+
+        // WAL is a database-level setting and must be applied outside the migration transaction.
+        using (var journal = connection.CreateCommand())
+        {
+            journal.CommandText = "PRAGMA journal_mode=WAL;";
+            journal.ExecuteNonQuery();
+        }
+
+        using var transaction = connection.BeginTransaction();
+        try
+        {
+            int schemaVersion;
+            using (var version = connection.CreateCommand())
+            {
+                version.Transaction = transaction;
+                version.CommandText = "PRAGMA user_version;";
+                schemaVersion = Convert.ToInt32(version.ExecuteScalar(), CultureInfo.InvariantCulture);
+            }
+
+            if (schemaVersion > CurrentSchemaVersion)
+                throw new InvalidOperationException(
+                    $"Database schema version {schemaVersion} is newer than supported version {CurrentSchemaVersion}.");
+
+            if (schemaVersion < 1)
+            {
+                using (var create = connection.CreateCommand())
+                {
+                    create.Transaction = transaction;
+                    create.CommandText = @"PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS work_items (
  task_id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL,
  created_by TEXT NOT NULL, created_at_utc TEXT NOT NULL, assigned_agent_id TEXT NULL,
  status INTEGER NOT NULL, attempt INTEGER NOT NULL, result_summary TEXT NULL,
- block_reason TEXT NULL, parent_task_id TEXT NULL, delegation_depth INTEGER NOT NULL,
- version INTEGER NOT NULL DEFAULT 0);
+ block_reason TEXT NULL, parent_task_id TEXT NULL, delegation_depth INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS application_events (
  sequence INTEGER PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL UNIQUE,
  event_type TEXT NOT NULL, occurred_at_utc TEXT NOT NULL, payload_json TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_work_items_status_created ON work_items(status, created_at_utc);
 CREATE INDEX IF NOT EXISTS ix_application_events_type_sequence ON application_events(event_type, sequence);";
-        command.ExecuteNonQuery();
-        using var columns = connection.CreateCommand();
-        columns.CommandText = "PRAGMA table_info(work_items);";
-        using var reader = columns.ExecuteReader();
-        var hasVersion = false;
-        while (reader.Read()) if (reader.GetString(1) == "version") hasVersion = true;
-        reader.Close();
-        if (!hasVersion)
+                    create.ExecuteNonQuery();
+                }
+
+                var hasVersion = false;
+                using (var columns = connection.CreateCommand())
+                {
+                    columns.Transaction = transaction;
+                    columns.CommandText = "PRAGMA table_info(work_items);";
+                    using var reader = columns.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        if (string.Equals(reader.GetString(1), "version", StringComparison.Ordinal))
+                            hasVersion = true;
+                    }
+                }
+
+                if (!hasVersion)
+                {
+                    using var alter = connection.CreateCommand();
+                    alter.Transaction = transaction;
+                    alter.CommandText = "ALTER TABLE work_items ADD COLUMN version INTEGER NOT NULL DEFAULT 0;";
+                    alter.ExecuteNonQuery();
+                }
+
+                using (var mark = connection.CreateCommand())
+                {
+                    mark.Transaction = transaction;
+                    mark.CommandText = "PRAGMA user_version=1;";
+                    mark.ExecuteNonQuery();
+                }
+            }
+
+            transaction.Commit();
+        }
+        catch
         {
-            using var alter = connection.CreateCommand();
-            alter.CommandText = "ALTER TABLE work_items ADD COLUMN version INTEGER NOT NULL DEFAULT 0;";
-            alter.ExecuteNonQuery();
+            transaction.Rollback();
+            throw;
         }
     }
 
